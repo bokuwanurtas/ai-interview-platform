@@ -7,11 +7,9 @@ type Plan = {
 };
 
 export function PricingPanel() {
-  const [open, setOpen] = useState(location.pathname === '/pricing');
   const [plans, setPlans] = useState<Plan[]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
     setFailed(false);
     fetch('/api/v1/plans', { signal: controller.signal }).then(async (response) => {
@@ -20,16 +18,21 @@ export function PricingPanel() {
       if (!controller.signal.aborted) setPlans(result);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [open]);
+  }, []);
 
   return <section aria-labelledby="pricing-heading">
-    <h2 id="pricing-heading">Тарифы</h2>
-    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Свернуть' : 'Показать тарифы'}</button>
-    {open && (failed ? <p role="alert">Тарифы недоступны.</p> : !plans ? <p role="status">Загружаем тарифы…</p>
-      : <ul>{plans.map((plan) => <li key={plan.planCode}>
-        {plan.planCode} · {(plan.priceMinor / 100).toLocaleString('ru-RU')} ₸ в месяц · {' '}
-        {plan.availability === 'AVAILABLE' ? 'Доступно' : 'Планируется'} · сессий: {plan.features[0]?.limit}
-      </li>)}</ul>)}
+    <h2 id="pricing-heading">Планы</h2>
+    {failed ? <p role="alert">Тарифы недоступны.</p> : !plans ? <p role="status">Загружаем тарифы…</p>
+      : <ol className="plans">{plans.map((plan) => <li key={plan.planCode} data-available={plan.availability === 'AVAILABLE'}>
+        <span className="plan-name">{plan.planCode}</span>
+        <span className="plan-price">{(plan.priceMinor / 100).toLocaleString('ru-RU')} ₸<small> / месяц</small></span>
+        <span className="plan-meta">
+          <span className={plan.availability === 'AVAILABLE' ? 'badge badge-success' : 'badge'}>
+            {plan.availability === 'AVAILABLE' ? 'Доступно' : 'Планируется'}
+          </span>
+          <span>Сессий: {plan.features[0]?.limit ?? '—'}</span>
+        </span>
+      </li>)}</ol>}
   </section>;
 }
 
@@ -44,7 +47,7 @@ export function PracticeEntitlement({ revision }: { revision: string }) {
   }, [revision]);
   if (!usage) return null;
   const feature = usage.features[0];
-  return <p>Free · использовано {feature.used} из {feature.limit} · обновление {new Intl.DateTimeFormat('ru-RU', {
+  return <p className="meta">Free · использовано {feature.used} из {feature.limit} · обновление {new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'long', timeZone: 'Asia/Almaty',
   }).format(new Date(usage.windowEnd))}</p>;
 }
