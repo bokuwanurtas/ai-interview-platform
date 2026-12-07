@@ -1,39 +1,76 @@
-import { PricingPanel } from './PricingPanel';
-import { useEffect, useState } from 'react';
+import '@fontsource/playfair/400.css';
+import '@fontsource/playfair/400-italic.css';
+import '@fontsource/playfair/500.css';
+import '@fontsource/playfair/600.css';
+import '@fontsource/playfair/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AuthPanel } from './AuthPanel';
-import { CatalogPanel } from './CatalogPanel';
+import { AuthProvider, RequireAuth, useAuth } from './auth';
+import { Page, SiteFooter, SiteHeader } from './Layout';
+import { AuthPage } from './pages/AuthPage';
+import { CompanyPage } from './pages/CompanyPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { HistoryPage } from './pages/HistoryPage';
+import { HomePage } from './pages/HomePage';
+import { InterviewPage } from './pages/InterviewPage';
+import { InvitePage } from './pages/InvitePage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { PricingPage } from './pages/PricingPage';
+import { useRoute } from './router';
 import './styles.css';
 
-function App() {
-  const [status, setStatus] = useState('Проверяем подключение…');
+const interviewPath = /^\/app\/interviews\/[0-9a-f-]{36}$/i;
 
+/** Protected pages keep their heading and show the sign-in form in place of the content. */
+function Protected({ title, children }: { title: string; children: ReactNode }) {
+  const { user } = useAuth();
+  if (user) return <>{children}</>;
+  return <Page eyebrow="Кабинет" title={title}><RequireAuth>{children}</RequireAuth></Page>;
+}
+
+function CurrentPage() {
+  const { path, key } = useRoute();
+  if (path === '/') return <HomePage />;
+  if (path === '/login') return <AuthPage mode="login" />;
+  if (path === '/register') return <AuthPage mode="register" />;
+  if (path === '/pricing') return <PricingPage />;
+  if (path === '/invite') return <InvitePage />;
+  if (path === '/app') return <Protected title="Кабинет"><DashboardPage /></Protected>;
+  if (path === '/app/history') return <Protected title="История интервью"><HistoryPage /></Protected>;
+  if (path === '/app/interviews/new' || interviewPath.test(path)) {
+    return <Protected title="Интервью"><InterviewPage isNew={path === '/app/interviews/new'} routeKey={key} /></Protected>;
+  }
+  if (path === '/companies' || path === '/companies/new') {
+    return <Protected title="Рабочее пространство компании"><CompanyPage /></Protected>;
+  }
+  return <NotFoundPage />;
+}
+
+function App() {
+  const { error } = useAuth();
+  const { key } = useRoute();
+  const main = useRef<HTMLElement>(null);
+
+  // Move keyboard and screen reader focus to the new page after navigation.
   useEffect(() => {
-    const controller = new AbortController();
-    fetch('/actuator/health', { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Health request failed');
-        const health: { status?: string } = await response.json();
-        setStatus(health.status === 'UP' ? 'Сервер и база данных доступны' : 'Сервер не готов');
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('Сервер недоступен');
-      });
-    return () => controller.abort();
-  }, []);
+    if (key > 0) main.current?.focus({ preventScroll: true });
+  }, [key]);
 
   return (
-    <main>
-      <h1>Платформа IT-собеседований</h1>
-      <p>Локальный стенд для тренировочных интервью</p>
-      <p role="status">{status}</p>
-      <AuthPanel />
-      <CatalogPanel />
-      <PricingPanel />
-    </main>
+    <>
+      <a className="skip-link" href="#content">К содержанию</a>
+      <SiteHeader />
+      <main id="content" ref={main} tabIndex={-1}>
+        {error && <div className="container"><p role="alert">{error}</p></div>}
+        <CurrentPage />
+      </main>
+      <SiteFooter />
+    </>
   );
 }
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root');
-createRoot(root).render(<App />);
+createRoot(root).render(<AuthProvider><App /></AuthProvider>);
