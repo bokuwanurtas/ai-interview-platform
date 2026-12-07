@@ -15,6 +15,8 @@ Invoke-RestMethod http://127.0.0.1:8080/actuator/health
 
 Если .env остался от Day 1, добавьте в него AUTH_LOCAL_DEMO=true и AUTH_ALLOWED_ORIGINS из .env.example для локального запуска.
 
+Живое голосовое интервью (`/app/live` на сайте и в мобилке) требует ключ Gemini. Впишите его в `.env` в строку `GEMINI_API_KEY=...`. Файл `.env` в `.gitignore`, ключ остаётся только на backend. Его читают и `docker compose`, и `start-local.ps1`. После изменения перезапустите backend. Без ключа `/api/v1/live/token` отвечает 503 `LIVE_AI_NOT_CONFIGURED`, остальные разделы работают в MOCK.
+
 Когда health вернёт `UP`, в другом терминале:
 
 ```powershell
