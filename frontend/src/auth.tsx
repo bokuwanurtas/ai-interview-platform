@@ -16,6 +16,7 @@ type Auth = {
   checking: boolean;
   error: string;
   signedIn: (user: User) => void;
+  profileChanged: (user: User) => void;
   signOut: () => Promise<void>;
 };
 
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: Auth = {
     user, checking, error,
     signedIn: (account) => { setError(''); setUser(account); },
+    profileChanged: setUser,
     signOut,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
