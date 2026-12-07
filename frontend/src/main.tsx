@@ -12,7 +12,10 @@ import { Page, SiteFooter, SiteHeader } from './Layout';
 import { AuthPage } from './pages/AuthPage';
 import { CompanyPage } from './pages/CompanyPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DemoInvitePage } from './pages/DemoInvitePage';
 import { HistoryPage } from './pages/HistoryPage';
+import { LivePage } from './pages/LivePage';
+import { ProfilePage } from './pages/ProfilePage';
 import { HomePage } from './pages/HomePage';
 import { InterviewPage } from './pages/InterviewPage';
 import { InvitePage } from './pages/InvitePage';
@@ -39,6 +42,9 @@ function CurrentPage() {
   if (path === '/invite') return <InvitePage />;
   if (path === '/app') return <Protected title="Кабинет"><DashboardPage /></Protected>;
   if (path === '/app/history') return <Protected title="История интервью"><HistoryPage /></Protected>;
+  if (path === '/app/live') return <Protected title="Живое интервью"><LivePage /></Protected>;
+  if (path === '/app/demo-invite') return <Protected title="Приглашение"><DemoInvitePage /></Protected>;
+  if (path === '/app/profile') return <Protected title="Профиль"><ProfilePage /></Protected>;
   if (path === '/app/interviews/new' || interviewPath.test(path)) {
     return <Protected title="Интервью"><InterviewPage isNew={path === '/app/interviews/new'} routeKey={key} /></Protected>;
   }
