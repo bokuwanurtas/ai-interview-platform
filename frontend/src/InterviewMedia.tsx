@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChoiceGroup } from './ChoiceGroup';
 
 type Recognition = {
   processLocally: boolean;
@@ -203,14 +204,12 @@ export function InterviewMedia({ question, language, disabled, onTranscript }: {
   const locked = disabled || checking || listening || speaking;
   return <div className="interview-media">
     <video ref={video} hidden={!camera} autoPlay muted playsInline aria-label="Локальное превью камеры" />
-    <button type="button" disabled={cameraPending} onClick={toggleCamera}>{camera ? 'Выключить камеру' : 'Включить камеру'}</button>
-    <p>Камера показывает только локальное превью. Распознанный текст можно проверить перед отправкой.</p>
-    {mixed && <label>Язык распознавания и озвучивания
-      <select value={mixedLocale} disabled={locked} onChange={(event) => setMixedLocale(event.target.value)}>
-        <option value="ru-RU">Русский</option><option value="kk-KZ">Қазақша</option>
-      </select>
-    </label>}
+    <p className="meta">Камера показывает только локальное превью. Распознанный текст можно проверить перед отправкой.</p>
+    {mixed && <ChoiceGroup legend="Язык распознавания и озвучивания" name="recognition-locale" disabled={locked}
+      value={mixedLocale} onChange={setMixedLocale}
+      options={[{ value: 'ru-RU', label: 'Русский' }, { value: 'kk-KZ', label: 'Қазақша' }]} />}
     <div className="actions">
+      <button type="button" disabled={cameraPending} onClick={toggleCamera}>{camera ? 'Выключить камеру' : 'Включить камеру'}</button>
       <button type="button" disabled={locked} onClick={sayQuestion}>Озвучить вопрос</button>
       {listening ? <button type="button" onClick={() => capture.current?.stop()}>Остановить микрофон</button>
         : <button type="button" disabled={locked} onClick={listen}>Говорить</button>}
