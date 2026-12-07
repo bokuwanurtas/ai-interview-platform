@@ -39,6 +39,7 @@ class SecurityConfiguration {
         var paths = PathPatternRequestMatcher.withDefaults();
         var privateRoutes = new org.springframework.security.web.util.matcher.OrRequestMatcher(
                 paths.matcher(HttpMethod.GET, "/api/v1/me"), paths.matcher(HttpMethod.PATCH, "/api/v1/me"),
+                paths.matcher(HttpMethod.POST, "/api/v1/live/token"),
                 paths.matcher(HttpMethod.POST, "/api/v1/practice/interviews"),
                 paths.matcher(HttpMethod.DELETE, "/api/v1/practice/interviews/{id}"),
                 paths.matcher(HttpMethod.GET, "/api/v1/interviews/{id}"),

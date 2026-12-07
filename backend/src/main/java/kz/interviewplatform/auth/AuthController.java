@@ -133,7 +133,9 @@ class AuthController {
     }
 
     private void checkOrigin(HttpServletRequest request) {
-        if (!settings.allowsOrigin(request.getHeader(HttpHeaders.ORIGIN))) {
+        boolean nativeFlutter = request.getHeader(HttpHeaders.ORIGIN) == null
+                && "flutter-mobile".equals(request.getHeader("X-Client-Type"));
+        if (!nativeFlutter && !settings.allowsOrigin(request.getHeader(HttpHeaders.ORIGIN))) {
             throw new ApiProblem(HttpStatus.FORBIDDEN, "ORIGIN_FORBIDDEN", "Request origin is not allowed.");
         }
     }
