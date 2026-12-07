@@ -12,9 +12,11 @@ const publicLinks: NavLink[] = [
 ];
 
 const appLinks: NavLink[] = [
-  { to: '/app', label: 'Обзор' },
+  { to: '/app', label: 'Главная' },
+  { to: '/app/live', label: 'Практика' },
   { to: '/app/interviews/new', label: 'Интервью', section: '/app/interviews/' },
   { to: '/app/history', label: 'История' },
+  { to: '/app/profile', label: 'Профиль' },
   { to: '/companies', label: 'Компания' },
   { to: '/pricing', label: 'Тарифы' },
 ];
