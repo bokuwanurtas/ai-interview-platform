@@ -146,3 +146,9 @@ Auth + catalog. Реализовать регистрацию, вход, refresh
 - PASS: npm.cmd run typecheck, npm.cmd run build, Redocly lint OpenAPI, Maven package в Docker. Основной стенд снова доступен через Vite на 5173, Flyway V10 подтверждён. Первичная попытка проверить основной стенд прервалась. Повторный запуск Compose и проверка Vite успешны.
 - PASS: docker compose --env-file .env.example -p ai-interview-rehearsal-20261130 up -d --build с BACKEND_PORT=58086. До тестов на новом томе подтверждены V1–V10 и 0 пользователей. На http://127.0.0.1:58086 прошли node scripts/test-auth-catalog.mjs, node scripts/test-practice.mjs, node scripts/test-practice-report.mjs и node scripts/test-company-workspace.mjs. Между парами сценариев backend перезапущен для сброса минутного лимита регистрации. Тестовые контейнеры остановлены.
 - NOT RUN: ручная репетиция с физическим микрофоном и локальными голосами на компьютере для показа, запуск из чистого Git checkout. В рабочем каталоге нет .git.
+
+## ????????? ??????? backend ? 2026-12-08
+
+- Java-?????? ?????????? ? `controllers`, `services`, `security`, `dto`, `models`, `repositories` ? `config`. ????????, ???? API ? ???????? ?????????.
+- PASS: `.\mvnw.cmd -o clean verify` ? `backend` (2 ????? Spring Security, JDK 26.0.1, ??????? ?????? Java 21). PASS: `npm.cmd ci` ? `npm.cmd run build` ? `frontend`.
+- PASS: `node scripts/test-auth-catalog.mjs http://127.0.0.1:58197`, `node scripts/test-practice.mjs http://127.0.0.1:58197`, `node scripts/test-practice-report.mjs http://127.0.0.1:58198` ? `node scripts/test-company-workspace.mjs http://127.0.0.1:58198` ?? ????????? ????????? PostgreSQL 18.4 ? ?????????????? ???????. ?????????????? ???????? ? ??????? Compose ?? ???????????.

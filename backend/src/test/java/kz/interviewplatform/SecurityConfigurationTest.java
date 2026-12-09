@@ -1,5 +1,6 @@
 package kz.interviewplatform;
 
+import kz.interviewplatform.security.SecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
