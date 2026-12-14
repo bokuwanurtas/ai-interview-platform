@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { specializations, technologies, type Technology } from './api';
-import { ChoiceGroup } from './ChoiceGroup';
 
 export function CatalogPanel() {
   const [categories, setCategories] = useState<{ code: string; name: string }[]>([]);
@@ -34,19 +33,20 @@ export function CatalogPanel() {
   return (
     <section aria-labelledby="catalog-heading">
       <h2 id="catalog-heading">Каталог технологий</h2>
-      <div className="filters">
-        <ChoiceGroup legend="Специализация" name="catalog-specialization" value={specialization}
-          options={[{ value: '', label: 'Все' }, ...categories.map((category) => ({ value: category.code, label: category.name }))]}
-          onChange={setSpecialization} />
-        <label>Поиск
-          <input type="search" value={search} maxLength={60} placeholder="Например, Kotlin" onChange={(event) => setSearch(event.target.value)} />
-        </label>
-      </div>
+      <label>Специализация
+        <select value={specialization} onChange={(event) => setSpecialization(event.target.value)}>
+          <option value="">Все специализации</option>
+          {categories.map((category) => <option key={category.code} value={category.code}>{category.name}</option>)}
+        </select>
+      </label>
+      <label>Поиск
+        <input type="search" value={search} maxLength={60} onChange={(event) => setSearch(event.target.value)} />
+      </label>
       {catalogError && <p role="alert">Список специализаций недоступен.</p>}
       {loading ? <p role="status">Загружаем технологии…</p>
         : searchError ? <p role="alert">Каталог недоступен.</p>
-        : items.length === 0 ? <p className="empty">Технологии не найдены. Попробуйте другой запрос.</p>
-        : <ul className="tags">{items.map((item) => <li key={item.id}>{item.name}</li>)}</ul>}
+        : items.length === 0 ? <p>Технологии не найдены.</p>
+        : <ul>{items.map((item) => <li key={item.id}>{item.name}</li>)}</ul>}
     </section>
   );
 }

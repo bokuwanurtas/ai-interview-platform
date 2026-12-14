@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import kz.interviewplatform.ApiProblem;
 import kz.interviewplatform.company.CompanyWorkspace;
@@ -36,15 +37,19 @@ class AuthController {
     private static final Set<String> LANGUAGES = Set.of("ENGLISH", "RUSSIAN", "KAZAKH", "KAZAKH_RUSSIAN_MIXED");
 
     record Registration(@NotBlank @Email @Size(max = 254) String email, @NotNull String password,
-                        @Size(max = 120) String displayName) {
-        Registration { email = normalize(email); }
+                        @Size(max = 120) String displayName,
+                        @Pattern(regexp = "CANDIDATE|COMPANY") String accountType) {
+        Registration {
+            email = normalize(email);
+            if (accountType == null) accountType = "CANDIDATE";
+        }
     }
     record Login(@NotBlank @Email @Size(max = 254) String email, @NotNull String password) {
         Login { email = normalize(email); }
     }
     record AccessResponse(String accessToken, long expiresIn, AuthService.User user) {}
     record Profile(UUID id, String email, String displayName, String uiLocale, String preferredLanguage,
-                   boolean admin, List<CompanyWorkspace.Membership> companyMemberships) {}
+                   boolean admin, String accountType, List<CompanyWorkspace.Membership> companyMemberships) {}
 
     private final CompanyWorkspace companies;
     private final AuthService service;
@@ -64,7 +69,7 @@ class AuthController {
         limiter.check("register:" + request.getRemoteAddr(), 5);
         checkPassword(input.password());
         return ResponseEntity.created(URI.create("/api/v1/me"))
-                .body(service.register(input.email(), input.password(), input.displayName()));
+                .body(service.register(input.email(), input.password(), input.displayName(), input.accountType()));
     }
 
     @PostMapping("/api/v1/auth/login")
@@ -129,7 +134,7 @@ class AuthController {
 
     private Profile profile(AuthService.User user) {
         return new Profile(user.id(), user.email(), user.displayName(), user.uiLocale(),
-                user.preferredLanguage(), user.admin(), companies.memberships(user.id()));
+                user.preferredLanguage(), user.admin(), user.accountType(), companies.memberships(user.id()));
     }
 
     private void checkOrigin(HttpServletRequest request) {

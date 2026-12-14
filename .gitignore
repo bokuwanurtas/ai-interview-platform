@@ -5,3 +5,4 @@ target/
 .day1-local/
 .idea/
 *.iml
+.env.example
