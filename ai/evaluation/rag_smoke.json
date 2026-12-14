@@ -1,0 +1,146 @@
+[
+  {
+    "language": "en",
+    "query": "How do indexes make SQL reads faster?",
+    "expected": "index",
+    "rank": 1,
+    "elapsed_ms": 703,
+    "results": [
+      "0.821|software|Back-end|How does indexing improve database query performance?",
+      "0.751|software|Database and SQL|What is a database index, and why is it important?",
+      "0.741|software|Database and SQL|How do you optimize a SQL query for better performance?"
+    ]
+  },
+  {
+    "language": "ru",
+    "query": "Как ускорить поиск строк в базе с помощью индексов?",
+    "expected": "index",
+    "rank": 1,
+    "elapsed_ms": 916,
+    "results": [
+      "0.729|software|Back-end|How does indexing improve database query performance?",
+      "0.640|software|system-design|How does search work (inverted index basics)?",
+      "0.631|software|Data Structures|How do you perform a binary search on a sorted array?"
+    ]
+  },
+  {
+    "language": "kk",
+    "query": "Дерекқордағы индекс сұрауды қалай жылдамдатады?",
+    "expected": "index",
+    "rank": 1,
+    "elapsed_ms": 540,
+    "results": [
+      "0.753|software|Back-end|How does indexing improve database query performance?",
+      "0.640|software|Database and SQL|How do you optimize a SQL query for better performance?",
+      "0.638|software|system-design|How does search work (inverted index basics)?"
+    ]
+  },
+  {
+    "language": "mixed",
+    "query": "SQL индексі қалай работает при поиске строк?",
+    "expected": "index",
+    "rank": 1,
+    "elapsed_ms": 582,
+    "results": [
+      "0.729|software|Database and SQL|What is a database index, and why is it important?",
+      "0.691|software|postgres|How does full-text search work in PostgreSQL?",
+      "0.687|software|Back-end|How does indexing improve database query performance?"
+    ]
+  },
+  {
+    "language": "en",
+    "query": "Describe an API that follows REST conventions",
+    "expected": "restful",
+    "rank": 1,
+    "elapsed_ms": 457,
+    "results": [
+      "0.748|software|Languages and Frameworks|What is a RESTful API?",
+      "0.740|software|Java REST HTTP|What is RESTful API design?",
+      "0.709|software|api|What is REST and what are its constraints?"
+    ]
+  },
+  {
+    "language": "ru",
+    "query": "Чем отличаются запросы GET и POST?",
+    "expected": "get and post",
+    "rank": 1,
+    "elapsed_ms": 445,
+    "results": [
+      "0.801|software|Web Development|Describe the differences between GET and POST requests.",
+      "0.672|software|api|What are the semantics of HTTP methods (GET, POST, PUT, PATCH, DELETE)?",
+      "0.669|software|Java REST HTTP|What is the difference between PUT and PATCH?"
+    ]
+  },
+  {
+    "language": "kk",
+    "query": "Командада келіспеушілікті қалай шешесіз?",
+    "expected": "disagreement|conflict",
+    "rank": 1,
+    "elapsed_ms": 477,
+    "results": [
+      "0.875|hr|Team Collaboration|How do you handle disagreements within a team?",
+      "0.760|hr|Conflict Resolution|How do you deal with feedback that you disagree with?",
+      "0.749|software|Version Control|How do you handle code conflicts in a team project?"
+    ]
+  },
+  {
+    "language": "mixed",
+    "query": "Java-да несколько потоков қалай работают?",
+    "expected": "thread",
+    "rank": 3,
+    "elapsed_ms": 427,
+    "results": [
+      "0.671|software|Java Stream API|What are parallel streams?",
+      "0.667|software|Java Stream API|What potential problems can occur with parallel streams?",
+      "0.661|software|Java Multithreading|What is Thread Pool?"
+    ]
+  },
+  {
+    "language": "en",
+    "query": "How would you resolve disagreements with teammates?",
+    "expected": "disagreement|conflict",
+    "rank": 1,
+    "elapsed_ms": 420,
+    "results": [
+      "0.892|hr|Team Collaboration|How do you handle disagreements within a team?",
+      "0.773|hr|Conflict Resolution|How do you deal with feedback that you disagree with?",
+      "0.722|software|Version Control|How do you handle code conflicts in a team project?"
+    ]
+  },
+  {
+    "language": "ru",
+    "query": "Для чего нужен внешний ключ в таблице SQL?",
+    "expected": "foreign key",
+    "rank": 1,
+    "elapsed_ms": 444,
+    "results": [
+      "0.790|software|Database and SQL|What is a foreign key in a database?",
+      "0.635|software|databases|What is the difference between a primary key and a foreign key? What are referential actions?",
+      "0.625|software|Database and SQL|What is a database index, and why is it important?"
+    ]
+  },
+  {
+    "language": "kk",
+    "query": "Сұрыпталған массивте екілік іздеу қалай жұмыс істейді?",
+    "expected": "binary search",
+    "rank": 1,
+    "elapsed_ms": 470,
+    "results": [
+      "0.702|software|Data Structures|How do you perform a binary search on a sorted array?",
+      "0.649|software|system-design|How does search work (inverted index basics)?",
+      "0.619|software|Full-stack|How do you implement a binary search algorithm?"
+    ]
+  },
+  {
+    "language": "mixed",
+    "query": "Что такое транзакция және ACID қасиеттері?",
+    "expected": "acid",
+    "rank": 1,
+    "elapsed_ms": 465,
+    "results": [
+      "0.688|software|databases|What is ACID?",
+      "0.656|software|Java Transactions|Explain Each Letter of ACID?",
+      "0.648|software|Database and SQL|Describe the ACID properties in database transactions."
+    ]
+  }
+]

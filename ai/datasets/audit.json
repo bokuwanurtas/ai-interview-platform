@@ -1,0 +1,60 @@
+{
+  "selection": {
+    "columns": 52,
+    "rows": 21256,
+    "excluded": "Candidate details and hiring outcomes. Aggregate counts only."
+  },
+  "software": {
+    "rows": 200,
+    "unique_questions": 174,
+    "duplicate_questions": 26,
+    "unique_answer_texts": 174,
+    "multiple_answers": 0,
+    "conflicting_difficulties": 9,
+    "categories": {
+      "General Programming": 9,
+      "General Program": 1,
+      "Data Structures": 11,
+      "Languages and Frameworks": 10,
+      "Database and SQL": 10,
+      "Web Development": 10,
+      "Software Testing": 10,
+      "Version Control": 10,
+      "System Design": 24,
+      "Security": 13,
+      "DevOps": 21,
+      "Front-end": 17,
+      "Back-end": 14,
+      "Full-stack": 8,
+      "Algorithms": 10,
+      "Machine Learning": 5,
+      "Distributed Systems": 5,
+      "Networking": 3,
+      "Low-level Systems": 3,
+      "Database Systems": 3,
+      "Data Engineering": 2,
+      "Artificial Intelligence": 1
+    }
+  },
+  "hr": {
+    "rows": 2500000,
+    "question_suffix": 2500000,
+    "unique_questions": 40,
+    "duplicate_questions": 2499960,
+    "unique_answer_texts": 8,
+    "multiple_answers": 0,
+    "conflicting_difficulties": 40,
+    "categories": {
+      "Adaptability": 313427,
+      "Conflict Resolution": 311759,
+      "Career Goals": 312061,
+      "Team Collaboration": 312235,
+      "Culture Fit": 313036,
+      "Motivation": 312964,
+      "Leadership": 312152,
+      "Work Style": 312366
+    }
+  },
+  "holdout": 42,
+  "development": 172
+}

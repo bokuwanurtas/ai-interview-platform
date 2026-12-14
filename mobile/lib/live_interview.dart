@@ -1,15 +1,18 @@
 import 'dart:async';
+
+import 'practice_cv.dart';
+
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_pcm_sound/flutter_pcm_sound.dart' as pcm;
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter/services.dart'
+    show MethodChannel, Clipboard, ClipboardData;
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:record/record.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 
 const _liveAccent = Color(0xFFFFCB74);
 const _liveInk = Color(0xFF111111);
@@ -23,6 +26,8 @@ class LiveInterviewConfig {
     required this.language,
     required this.level,
     required this.durationMinutes,
+    this.profile = const {},
+    this.training = false,
   });
 
   final String industry;
@@ -31,6 +36,8 @@ class LiveInterviewConfig {
   final String language;
   final String level;
   final int durationMinutes;
+  final Profile profile;
+  final bool training;
 }
 
 class LiveApiException implements Exception {
@@ -267,32 +274,75 @@ class LiveApi {
     await _secureStorage.delete(key: _refreshTokenKey);
   }
 
-  static Future<LiveCredential> createLiveCredential(
-    LiveInterviewConfig config,
+  static Future<Map<String, dynamic>> _private(
+    String method,
+    String route,
+    Map<String, Object?>? body,
   ) async {
     await _ensureFreshToken();
-    final accessToken = _accessToken;
-    if (accessToken == null) {
+    final token = _accessToken;
+    if (token == null) {
       throw const LiveApiException('Сначала войдите в демо-аккаунт.');
     }
-    final response = await _post('/live/token', {
-      'industry': config.industry,
-      'profession': config.profession,
-      'jobDescription': config.jobDescription.trim(),
-      'language': _languageCode(config.language),
-      'level': _levelCode(config.level),
-      'durationMinutes': config.durationMinutes,
-    }, bearer: accessToken);
-    final token = response['token'];
-    final model = response['model'];
-    final setup = response['setup'];
-    if (token is! String ||
-        token.isEmpty ||
-        model is! String ||
-        setup is! Map<String, dynamic>) {
-      throw const LiveApiException('Backend вернул некорректный Live-токен.');
+    return _send(method, route, body: body, bearer: token);
+  }
+
+  static Future<Profile> profileRequest(String method, Profile? data) async {
+    final value = await _private(
+      method,
+      method == 'POST' ? '/resumes/parse' : '/me/resume',
+      data,
+    );
+    return {
+      for (final key in ['experience', 'projects', 'skills', 'education'])
+        key: value[key] as String? ?? '',
+    };
+  }
+
+  static Map<String, Object?> practiceContext(
+    LiveInterviewConfig config,
+    List<Map<String, String>> history,
+    int seconds,
+  ) => {
+    'industry': config.industry,
+    'profession': config.profession,
+    'jobDescription': config.jobDescription.trim(),
+    'language': _languageCode(config.language),
+    'level': _levelCode(config.level),
+    'durationMinutes': config.durationMinutes,
+    'secondsLeft': seconds,
+    if (config.profile.isNotEmpty) 'profile': config.profile,
+    'history': history,
+  };
+
+  static Future<LocalReply> turn(
+    LiveInterviewConfig config,
+    List<Map<String, String>> history,
+    int seconds,
+  ) async => LocalReply.parse(
+    await _private(
+      'POST',
+      '/live/turn',
+      practiceContext(config, history, seconds),
+    ),
+  );
+
+  static Future<String> suggest(
+    LiveInterviewConfig config,
+    List<Map<String, String>> history,
+    int seconds,
+    String question,
+    String? previous,
+  ) async {
+    if (!config.training || config.profile.isEmpty) {
+      throw const LiveApiException('Нужно резюме для тренировки.');
     }
-    return LiveCredential(token: token, model: model, setup: setup);
+    final result = await _private('POST', '/live/suggestion', {
+      'context': practiceContext(config, history, seconds),
+      'question': question,
+      'previous': previous,
+    });
+    return LocalReply.parse(result).text;
   }
 
   static String _languageCode(String label) => switch (label) {
@@ -347,7 +397,13 @@ class LiveApi {
       if (body != null) request.body = jsonEncode(body);
       final streamed = await _client
           .send(request)
-          .timeout(const Duration(seconds: 15));
+          .timeout(
+            Duration(
+              seconds: (route.startsWith('/live/') || route == '/resumes/parse')
+                  ? 100
+                  : 15,
+            ),
+          );
       final response = await http.Response.fromStream(streamed);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final code = _problemCode(response.body);
@@ -418,11 +474,17 @@ class LiveApi {
     }
     if (status == 409) return 'Этот email уже зарегистрирован.';
     if (status == 429) return 'Слишком много попыток. Подождите минуту.';
-    if (code == 'LIVE_AI_NOT_CONFIGURED') {
-      return 'На backend не задан GEMINI_API_KEY.';
+    if (code == 'LIVE_AI_BUSY') {
+      return 'Модель занята. Повторите через несколько секунд.';
+    }
+    if (code == 'LIVE_AI_TIMEOUT') {
+      return 'Модель не успела ответить. Попробуйте снова.';
+    }
+    if (code == 'PROFILE_REQUIRED') {
+      return 'Нужен заполненный профиль для тренировки.';
     }
     if (code == 'LIVE_AI_PROVIDER_UNAVAILABLE') {
-      return 'Gemini Live временно недоступен. Повторите попытку позже.';
+      return 'Интервьюер Ollama временно недоступен. Повторите попытку позже.';
     }
     if (status == 503) return 'Live-интервью пока не настроено на backend.';
     if (status >= 500) return 'Ошибка backend. Попробуйте ещё раз.';
@@ -430,29 +492,18 @@ class LiveApi {
   }
 }
 
-class LiveCredential {
-  const LiveCredential({
-    required this.token,
-    required this.model,
-    required this.setup,
-  });
-
-  final String token;
-  final String model;
-  final Map<String, dynamic> setup;
-}
-
-Map<String, dynamic> decodeLiveServerMessage(Object? rawMessage) {
-  final payload = switch (rawMessage) {
-    String text => text,
-    List<int> bytes => utf8.decode(bytes),
-    _ => throw const FormatException('Unsupported Gemini Live message frame.'),
-  };
-  final decoded = jsonDecode(payload);
-  if (decoded is! Map<String, dynamic>) {
-    throw const FormatException('Gemini Live message must be a JSON object.');
+class LocalReply {
+  const LocalReply(this.text, this.finished);
+  final String text;
+  final bool finished;
+  factory LocalReply.parse(Map<String, dynamic> data) {
+    final text = data['text'];
+    final finished = data['finished'];
+    if (text is! String || text.trim().isEmpty || finished is! bool) {
+      throw const LiveApiException('Некорректный ответ интервьюера.');
+    }
+    return LocalReply(text.trim(), finished);
   }
-  return decoded;
 }
 
 const Map<String, List<String>> _professionOptions = {
@@ -520,6 +571,24 @@ class _LiveInterviewSetupScreenState extends State<LiveInterviewSetupScreen> {
   String _profession = _professionOptions.values.first.first;
   int _duration = 15;
   bool _consent = false;
+  Profile _profile = {};
+  bool _training = false;
+
+  Future<void> _editCv() async {
+    final result = await Navigator.push<Profile>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            CvEditor(initial: _profile, request: LiveApi.profileRequest),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _profile = result.values.any((v) => v.trim().isNotEmpty) ? result : {};
+      if (_profile.isEmpty) _training = false;
+      _consent = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -647,6 +716,39 @@ class _LiveInterviewSetupScreenState extends State<LiveInterviewSetupScreen> {
             ],
           ),
           const SizedBox(height: 18),
+          OutlinedButton.icon(
+            onPressed: _editCv,
+            icon: const Icon(Icons.description_outlined),
+            label: Text(
+              _profile.isEmpty ? 'Добавить резюме' : 'Проверить резюме',
+            ),
+          ),
+          if (_profile.isNotEmpty)
+            TextButton(
+              onPressed: () => setState(() {
+                _profile = {};
+                _training = false;
+                _consent = false;
+              }),
+              child: const Text('Не использовать резюме'),
+            ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _training,
+            onChanged: _profile.isEmpty
+                ? null
+                : (value) => setState(() => _training = value),
+            title: Text(
+              _training
+                  ? 'Тренировка с подсказками'
+                  : 'Симуляция без подсказок',
+            ),
+            subtitle: Text(
+              _profile.isEmpty
+                  ? 'Добавьте резюме для примеров ответов.'
+                  : 'Подсказки видите только вы.',
+            ),
+          ),
           Container(
             decoration: BoxDecoration(
               color: const Color(0xFFFFF5DF),
@@ -654,8 +756,8 @@ class _LiveInterviewSetupScreenState extends State<LiveInterviewSetupScreen> {
             ),
             padding: const EdgeInsets.all(14),
             child: const Text(
-              'Для живого диалога голос и текст вакансии передаются Gemini Live. '
-              'Бесплатный тариф может использовать данные для улучшения сервиса. '
+              'Профиль, текст вакансии и ответы получает локальная модель Ollama. История сохраняется на устройстве. '
+              'Системные службы речи могут использовать интернет. Можно отвечать текстом. '
               'Камера показывает локальное превью и не отправляет видео. '
               'Используй только синтетические данные; не вставляй персональные или конфиденциальные сведения.',
               style: TextStyle(
@@ -671,7 +773,7 @@ class _LiveInterviewSetupScreenState extends State<LiveInterviewSetupScreen> {
             controlAffinity: ListTileControlAffinity.leading,
             onChanged: (value) => setState(() => _consent = value ?? false),
             title: const Text(
-              'Я согласен(на) отправить голос и выбранный текст вакансии в Gemini для демо-интервью.',
+              'Я согласен(на) передать текст интервью локальной модели и сохранить историю на устройстве.',
               style: TextStyle(color: _liveInk, fontSize: 12, height: 1.4),
             ),
           ),
@@ -688,6 +790,8 @@ class _LiveInterviewSetupScreenState extends State<LiveInterviewSetupScreen> {
                         language: _language,
                         level: _level,
                         durationMinutes: _duration,
+                        training: _training,
+                        profile: _profile,
                       ),
                     )
                   : null,
@@ -855,39 +959,158 @@ class LiveInterviewRoom extends StatefulWidget {
   State<LiveInterviewRoom> createState() => _LiveInterviewRoomState();
 }
 
+Map<String, String>? installedVoice(List<dynamic> voices, String locale) {
+  for (final voice in voices.whereType<Map>()) {
+    final tag = voice['locale'];
+    final name = voice['name'];
+    if (tag is String &&
+        name is String &&
+        tag.replaceAll('_', '-').toLowerCase() == locale.toLowerCase() &&
+        voice['network_required'].toString() == '0' &&
+        !voice['features'].toString().contains('notInstalled') &&
+        !name.endsWith('-server')) {
+      return {'locale': tag, 'name': name};
+    }
+  }
+  return null;
+}
+
 class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
-  final _recorder = AudioRecorder();
+  final _speech = SpeechToText();
+  final _tts = FlutterTts();
+  final _answer = TextEditingController();
+  final _history = <Map<String, String>>[];
+  bool _finished = false;
+  int _hintRevision = 0;
+  String? _hint;
+  bool _hintBusy = false;
+  String? _hintError;
+
+  Future<void> _requestHint() async {
+    if (!widget.config.training || _finished || _ended || _hintBusy) return;
+    final revision = ++_hintRevision;
+    setState(() {
+      _hintBusy = true;
+      _hintError = null;
+    });
+    try {
+      final value = await LiveApi.suggest(
+        widget.config,
+        List.of(_history),
+        _secondsRemaining,
+        _messages.last.interviewerText,
+        _hint,
+      );
+      if (mounted && !_ended && revision == _hintRevision) {
+        setState(() => _hint = value);
+      }
+    } catch (error) {
+      if (mounted && !_ended && revision == _hintRevision) {
+        setState(
+          () => _hintError = error is LiveApiException
+              ? error.message
+              : 'Не удалось получить подсказку.',
+        );
+      }
+    } finally {
+      if (mounted && !_ended && revision == _hintRevision) {
+        setState(() => _hintBusy = false);
+      }
+    }
+  }
+
+  Widget _hintCard() => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xfffff5df),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.auto_awesome, size: 18),
+            SizedBox(width: 8),
+            Text(
+              'Пример ответа',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (_hintBusy) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          const Text(
+            'Готовлю пример по вашему резюме. Можно отвечать, не дожидаясь подсказки.',
+          ),
+        ],
+        if (_hintError != null) Text(_hintError!),
+        if (_hint != null)
+          SelectableText(
+            _hint!,
+            style: const TextStyle(fontSize: 15, height: 1.45),
+          ),
+        const SizedBox(height: 8),
+        const Text(
+          'Проверьте факты и ответьте своими словами. Этот текст не отправляется интервьюеру.',
+          style: TextStyle(fontSize: 12),
+        ),
+        if (!_hintBusy)
+          Wrap(
+            children: [
+              TextButton.icon(
+                onPressed: _connecting ? null : _requestHint,
+                icon: const Icon(Icons.refresh),
+                label: Text(
+                  _hintError != null ? 'Повторить' : 'Другой вариант',
+                ),
+              ),
+              if (_hint != null)
+                IconButton(
+                  tooltip: 'Скопировать',
+                  icon: const Icon(Icons.copy_rounded),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: _hint!)),
+                ),
+            ],
+          ),
+      ],
+    ),
+  );
+
+  String get _locale => switch (widget.config.language) {
+    'English' => 'en-US',
+    'Қазақша' => 'kk-KZ',
+    _ => 'ru-RU',
+  };
+
   final List<_LiveMessage> _messages = [];
   final _transcriptRevision = ValueNotifier<int>(0);
   CameraController? _camera;
-  WebSocketChannel? _channel;
-  StreamSubscription<Uint8List>? _micStream;
-  StreamSubscription<dynamic>? _socketStream;
-  Completer<void>? _setupComplete;
-  Future<void> _audioQueue = Future<void>.value();
   Timer? _timer;
-  Timer? _microphoneResumeTimer;
   int _secondsRemaining = 0;
   String _status = 'Готово к подключению';
   String? _cameraStatus;
   String? _error;
-  String _userDraft = '';
-  String _aiDraft = '';
   bool _connecting = false;
   bool _connected = false;
-  bool _micEnabled = true;
+  bool _micEnabled = false;
   bool _cameraEnabled = false;
   bool _assistantSpeaking = false;
-  bool _assistantTurnComplete = false;
-  bool _audioBufferDrained = false;
+  bool _voiceFailed = false;
+  Timer? _speechTimeout;
   bool _ended = false;
-  bool _soundReady = false;
-  bool _recorderStarted = false;
 
   @override
   void initState() {
     super.initState();
     _secondsRemaining = widget.config.durationMinutes * 60;
+    _tts.setCompletionHandler(_finishSpeech);
+    _tts.setCancelHandler(_finishSpeech);
+    _tts.setErrorHandler((_) => _finishSpeech(failed: true));
     unawaited(_initializeCamera());
   }
 
@@ -934,335 +1157,187 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
   }
 
   Future<void> _connect() async {
+    if (_connecting || _finished || _ended || _micEnabled) return;
+    final answer = _answer.text.trim();
+    if (_connected && answer.isEmpty) return;
+    final next = [
+      ..._history,
+      if (_connected)
+        {'question': _messages.last.interviewerText, 'answer': answer},
+    ];
     setState(() {
       _connecting = true;
       _error = null;
-      _status = 'Подключаем интервьюера…';
+      _status = 'Интервьюер думает…';
     });
     try {
-      final credential = await LiveApi.createLiveCredential(widget.config);
-      final uri = Uri.parse(
-        'wss://generativelanguage.googleapis.com/ws/'
-        'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained',
-      ).replace(queryParameters: {'access_token': credential.token});
-      final channel = WebSocketChannel.connect(uri);
-      _channel = channel;
-      await channel.ready.timeout(const Duration(seconds: 15));
-      _setupComplete = Completer<void>();
-      _socketStream = channel.stream.listen(
-        _handleServerMessage,
-        onError: (Object error, StackTrace stack) {
-          _showSocketError('Связь с Gemini Live прервалась.');
-          if (!(_setupComplete?.isCompleted ?? true)) {
-            _setupComplete!.completeError(
-              const LiveApiException('Не удалось установить Live-сессию.'),
-            );
-          }
-        },
-        onDone: () {
-          if (!_ended && mounted) {
-            final reason = channel.closeReason?.trim();
-            final detail = reason == null || reason.isEmpty
-                ? 'код ${channel.closeCode ?? "неизвестен"}'
-                : 'код ${channel.closeCode ?? "неизвестен"}: $reason';
-            final message = 'Gemini Live закрыл соединение ($detail).';
-            _showSocketError(message);
-            if (!(_setupComplete?.isCompleted ?? true)) {
-              _setupComplete!.completeError(LiveApiException(message));
-            }
-          }
-        },
-      );
-      channel.sink.add(jsonEncode(credential.setup));
-      await _setupComplete!.future.timeout(const Duration(seconds: 20));
-      await pcm.FlutterPcmSound.setup(
-        sampleRate: 24000,
-        channelCount: 1,
-        iosAudioCategory: pcm.IosAudioCategory.playAndRecord,
-      );
-      _soundReady = true;
-      pcm.FlutterPcmSound.setFeedCallback(_onAudioPlaybackProgress);
-      pcm.FlutterPcmSound.start();
-      await _startMicrophone();
-      if (!mounted) return;
-      channel.sink.add(
-        jsonEncode({
-          'clientContent': {
-            'turns': [
-              {
-                'role': 'user',
-                'parts': [
-                  {
-                    'text': 'Начни интервью сейчас: поприветствуй кандидата и задай первый естественный вопрос.',
-                  },
-                ],
-              },
-            ],
-            'turnComplete': true,
-          },
-        }),
-      );
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _ended) return;
-        if (_secondsRemaining <= 1) {
-          setState(() => _secondsRemaining = 0);
-          unawaited(_endInterview());
-        } else {
-          setState(() => _secondsRemaining--);
-        }
-      });
+      final reply = await LiveApi.turn(widget.config, next, _secondsRemaining);
+      if (!mounted || _ended) return;
+      _history
+        ..clear()
+        ..addAll(next);
+      _answer.clear();
       setState(() {
-        _connected = true;
-        _connecting = false;
-        _status = 'Интервьюер слушает';
-      });
-    } on LiveApiException catch (error) {
-      await _closeConnection();
-      if (mounted) {
-        setState(() {
-          _connecting = false;
-          _connected = false;
-          _status = 'Не удалось подключиться';
-          _error = error.message;
-        });
-      }
-    } on TimeoutException {
-      await _closeConnection();
-      if (mounted) {
-        setState(() {
-          _connecting = false;
-          _status = 'Не удалось подключиться';
-          _error = 'Gemini Live не ответил вовремя. Попробуйте ещё раз.';
-        });
-      }
-    } catch (error) {
-      await _closeConnection();
-      if (mounted) {
-        setState(() {
-          _connecting = false;
-          _connected = false;
-          _status = 'Не удалось подключиться';
-          _error =
-              'Проверьте backend, доступ к микрофону и настройки Gemini Live.';
-        });
-      }
-    }
-  }
-
-  Future<void> _startMicrophone() async {
-    if (!await _recorder.hasPermission()) {
-      throw const LiveApiException(
-        'Нужен доступ к микрофону. Разрешите его в настройках устройства.',
-      );
-    }
-    final stream = await _recorder.startStream(
-      const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: 16000,
-        numChannels: 1,
-        echoCancel: true,
-      ),
-    );
-    _recorderStarted = true;
-    _micStream = stream.listen(
-      (chunk) {
-        if (!_connected && _channel == null) return;
-        final channel = _channel;
-        if (channel == null || !_micEnabled || _assistantSpeaking) return;
-        channel.sink.add(
-          jsonEncode({
-            'realtimeInput': {
-              'audio': {
-                'mimeType': 'audio/pcm;rate=16000',
-                'data': base64Encode(chunk),
-              },
-            },
-          }),
-        );
-      },
-      onError: (Object error) {
-        if (mounted) {
-          setState(() => _error = 'Не удалось получить аудио с микрофона.');
-        }
-      },
-    );
-  }
-
-  void _handleServerMessage(dynamic rawMessage) {
-    late final Map<String, dynamic> decoded;
-    try {
-      decoded = decodeLiveServerMessage(rawMessage);
-    } on FormatException {
-      _showSocketError('Gemini Live вернул некорректное сообщение.');
-      return;
-    }
-    if (decoded.containsKey('setupComplete')) {
-      _setupComplete?.complete();
-      return;
-    }
-    final providerError = decoded['error'];
-    if (providerError is Map<String, dynamic>) {
-      final message = providerError['message'];
-      final error = LiveApiException(
-        message is String && message.isNotEmpty
-            ? 'Gemini Live: ${message.length > 240 ? message.substring(0, 240) : message}'
-            : 'Gemini Live отклонил подключение.',
-      );
-      _showSocketError(error.message);
-      if (!(_setupComplete?.isCompleted ?? true)) {
-        _setupComplete!.completeError(error);
-      }
-      return;
-    }
-    final serverContent = decoded['serverContent'];
-    if (serverContent is! Map<String, dynamic>) {
-      return;
-    }
-
-    final input = serverContent['inputTranscription'];
-    if (input is Map<String, dynamic> && input['text'] is String) {
-      _userDraft = _mergeTranscript(_userDraft, input['text'] as String);
-    }
-    final output = serverContent['outputTranscription'];
-    if (output is Map<String, dynamic> && output['text'] is String) {
-      _aiDraft = _mergeTranscript(_aiDraft, output['text'] as String);
-    }
-    final modelTurn = serverContent['modelTurn'];
-    if (modelTurn is Map<String, dynamic>) {
-      final parts = modelTurn['parts'];
-      if (parts is List) {
-        for (final part in parts) {
-          if (part is! Map<String, dynamic>) continue;
-          final inlineData = part['inlineData'];
-          if (inlineData is! Map<String, dynamic>) continue;
-          final mimeType = inlineData['mimeType'];
-          final data = inlineData['data'];
-          if (mimeType is String &&
-              mimeType.startsWith('audio/pcm') &&
-              data is String) {
-            _queueAudio(base64Decode(data));
-          }
-        }
-      }
-    }
-
-    if (serverContent['turnComplete'] == true) {
-      _commitDrafts();
-      _assistantTurnComplete = true;
-      _resumeMicrophoneAfterPlayback();
-    }
-    _transcriptRevision.value++;
-    if (mounted) {
-      setState(
-        () => _status = _assistantSpeaking
-            ? 'Интервьюер говорит · микрофон временно приостановлен'
-            : 'Интервьюер слушает',
-      );
-    }
-  }
-
-  String _mergeTranscript(String current, String next) {
-    final text = next.trim();
-    if (text.isEmpty) return current;
-    if (text.startsWith(current)) return text;
-    return current.isEmpty ? text : '$current $text';
-  }
-
-  void _commitDrafts() {
-    if (_userDraft.isEmpty && _aiDraft.isEmpty) return;
-    _messages.add(
-      _LiveMessage(
-        userText: _userDraft.trim(),
-        interviewerText: _aiDraft.trim(),
-      ),
-    );
-    _userDraft = '';
-    _aiDraft = '';
-    _transcriptRevision.value++;
-  }
-
-  void _queueAudio(Uint8List bytes) {
-    if (bytes.lengthInBytes < 2) return;
-    _microphoneResumeTimer?.cancel();
-    _assistantSpeaking = true;
-    _assistantTurnComplete = false;
-    _audioBufferDrained = false;
-    if (mounted) {
-      setState(
-        () => _status = 'Интервьюер говорит · микрофон временно приостановлен',
-      );
-    }
-    _audioQueue = _audioQueue
-        .then((_) async {
-          final data = ByteData.sublistView(bytes);
-          final samples = List<int>.generate(
-            bytes.lengthInBytes ~/ 2,
-            (index) => data.getInt16(index * 2, Endian.little),
+        if (_messages.isNotEmpty) {
+          final previous = _messages.removeLast();
+          _messages.add(
+            _LiveMessage(
+              userText: answer,
+              interviewerText: previous.interviewerText,
+            ),
           );
-          await pcm.FlutterPcmSound.feed(pcm.PcmArrayInt16.fromList(samples));
-        })
-        .catchError((Object error) {
-          if (mounted) {
-            setState(() {
-              _error = 'Не удалось воспроизвести ответ AI.';
-              _assistantSpeaking = false;
-              _assistantTurnComplete = false;
-              _audioBufferDrained = false;
-              _status = 'Интервьюер слушает';
-            });
-          }
+        }
+        _messages.add(_LiveMessage(userText: '', interviewerText: reply.text));
+        _connected = true;
+        _hintRevision++;
+        _hint = null;
+        _hintBusy = false;
+        _hintError = null;
+        _finished = reply.finished;
+        _status = _finished ? 'Обратная связь' : 'Ваш ответ';
+      });
+      _transcriptRevision.value++;
+      if (_finished) {
+        _timer?.cancel();
+      } else {
+        _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+          setState(() => _secondsRemaining--);
+          if (_secondsRemaining <= 0) unawaited(_endInterview());
         });
-  }
-
-  void _onAudioPlaybackProgress(int remainingFrames) {
-    if (!_assistantSpeaking || remainingFrames != 0) return;
-    _audioBufferDrained = true;
-    _resumeMicrophoneAfterPlayback();
-  }
-
-  void _resumeMicrophoneAfterPlayback() {
-    if (!_assistantSpeaking ||
-        !_assistantTurnComplete ||
-        !_audioBufferDrained) {
-      return;
-    }
-    _microphoneResumeTimer?.cancel();
-    _microphoneResumeTimer = Timer(const Duration(milliseconds: 400), () {
-      if (!_assistantTurnComplete || !_audioBufferDrained) return;
-      _assistantSpeaking = false;
-      _assistantTurnComplete = false;
-      _audioBufferDrained = false;
-      if (mounted) {
-        setState(() => _status = 'Интервьюер слушает');
       }
+      unawaited(_speak(reply.text));
+      if (widget.config.training && !_finished) unawaited(_requestHint());
+    } on LiveApiException catch (e) {
+      if (mounted && !_ended) {
+        setState(() {
+          _error = e.message;
+          _status = 'Повторите попытку';
+        });
+      }
+    } finally {
+      if (mounted && !_ended) setState(() => _connecting = false);
+    }
+  }
+
+  void _finishSpeech({bool failed = false}) {
+    if (!mounted || _ended || !_assistantSpeaking) return;
+    _speechTimeout?.cancel();
+    setState(() {
+      _assistantSpeaking = false;
+      _voiceFailed = failed;
     });
   }
 
-  void _showSocketError(String message) {
-    if (!mounted) return;
+  Future<void> _stopVoice() async {
+    _finishSpeech();
+    await _tts.stop();
+  }
+
+  Future<void> _installVoice() async {
+    try {
+      if (await const MethodChannel('interview/voices')
+              .invokeMethod<bool>('install') ==
+          true) {
+        return;
+      }
+    } catch (_) {
+      // Some Android engines do not provide a voice manager.
+    }
+    if (mounted) {
+      setState(
+        () => _error =
+            'Откройте настройки синтеза речи Android и скачайте голос $_locale.',
+      );
+    }
+  }
+
+  Future<void> _speak(String text) async {
+    if (_assistantSpeaking || _micEnabled || _ended) return;
     setState(() {
-      _connected = false;
-      _connecting = false;
-      _status = 'Связь прервана';
-      _error = message;
+      _assistantSpeaking = true;
+      _voiceFailed = false;
     });
+    _speechTimeout = Timer(const Duration(minutes: 2), () {
+      _finishSpeech(failed: true);
+      unawaited(_tts.stop());
+    });
+    try {
+      // Android can report synthesis errors without resolving an awaited speak.
+      await _tts.awaitSpeakCompletion(false);
+      if (Platform.isIOS) {
+        await _tts.setSharedInstance(true);
+        await _tts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.playback,
+          [],
+        );
+      }
+      final selected = await _tts.setLanguage(_locale);
+      if (selected == 0 || selected == false) {
+        _finishSpeech(failed: true);
+        return;
+      }
+      if (Platform.isAndroid) {
+        final voices = await _tts.getVoices;
+        if (voices is List) {
+          final voice = installedVoice(voices, _locale);
+          if (voice != null) await _tts.setVoice(voice);
+        }
+      }
+      if (!mounted || _ended || !_assistantSpeaking || _micEnabled) return;
+      final started = await _tts.speak(text, focus: true);
+      if (started == 0 || started == false) _finishSpeech(failed: true);
+    } catch (_) {
+      _finishSpeech(failed: true);
+    }
   }
 
   Future<void> _toggleMicrophone() async {
-    if (!_connected) return;
+    if (_connecting || _finished || _ended) return;
     if (_micEnabled) {
-      await _micStream?.cancel();
-      _micStream = null;
-      await _recorder.stop();
-      _recorderStarted = false;
-      setState(() => _micEnabled = false);
+      await _speech.stop();
+      if (mounted) setState(() => _micEnabled = false);
       return;
     }
+    if (_assistantSpeaking) await _stopVoice();
+    if (!mounted || _ended) return;
+    setState(() {
+      _micEnabled = true;
+      _error = null;
+    });
+    void stopped({bool failed = false}) {
+      if (!mounted || _ended) return;
+      setState(() {
+        _micEnabled = false;
+        if (failed) _error = 'Диктовка недоступна. Введите ответ вручную.';
+      });
+    }
+
     try {
-      await _startMicrophone();
-      if (mounted) setState(() => _micEnabled = true);
-    } on LiveApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      final ready = await _speech.initialize(
+        onError: (_) => stopped(failed: true),
+        onStatus: (status) {
+          if (status == 'done') stopped();
+        },
+      );
+      if (!ready) {
+        stopped(failed: true);
+        return;
+      }
+      if (!mounted || !_micEnabled || _ended) return;
+      final prefix = _answer.text.trim();
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          localeId: _locale.replaceAll('-', '_'),
+          listenFor: const Duration(minutes: 2),
+        ),
+        onResult: (result) {
+          if (!mounted || _ended || !_micEnabled) return;
+          _answer.text = '$prefix ${result.recognizedWords}'.trim();
+          if (result.finalResult) stopped();
+        },
+      );
+    } catch (_) {
+      stopped(failed: true);
     }
   }
 
@@ -1287,8 +1362,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
   Future<void> _endInterview() async {
     if (_ended) return;
     _timer?.cancel();
-    _microphoneResumeTimer?.cancel();
-    _commitDrafts();
+    _ended = true;
     await _closeConnection();
     await _camera?.dispose();
     _camera = null;
@@ -1304,33 +1378,9 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
   }
 
   Future<void> _closeConnection() async {
-    _timer?.cancel();
-    _microphoneResumeTimer?.cancel();
-    _assistantSpeaking = false;
-    _assistantTurnComplete = false;
-    _audioBufferDrained = false;
-    await _micStream?.cancel();
-    _micStream = null;
-    await _socketStream?.cancel();
-    _socketStream = null;
-    if (_recorderStarted) {
-      try {
-        await _recorder.stop();
-      } on Exception {
-        if (mounted) {
-          setState(() => _error = 'Не удалось корректно остановить микрофон.');
-        }
-      } finally {
-        _recorderStarted = false;
-      }
-    }
-    await _channel?.sink.close();
-    _channel = null;
-    if (_soundReady) {
-      pcm.FlutterPcmSound.setFeedCallback(null);
-      await pcm.FlutterPcmSound.release();
-      _soundReady = false;
-    }
+    _speechTimeout?.cancel();
+    if (_micEnabled) await _speech.cancel();
+    if (_assistantSpeaking) await _tts.stop();
   }
 
   Future<void> _leave() async {
@@ -1340,7 +1390,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
         builder: (context) => AlertDialog(
           title: const Text('Завершить интервью?'),
           content: const Text(
-            'Диалог завершится. Транскрипт останется только на этом экране.',
+            'Диалог завершится. Транскрипт сохранится в истории на устройстве.',
           ),
           actions: [
             TextButton(
@@ -1374,6 +1424,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
   @override
   void dispose() {
     _timer?.cancel();
+    _answer.dispose();
     unawaited(_disposeResources());
     _transcriptRevision.dispose();
     super.dispose();
@@ -1382,7 +1433,6 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
   Future<void> _disposeResources() async {
     await _closeConnection();
     await _camera?.dispose();
-    await _recorder.dispose();
   }
 
   @override
@@ -1461,7 +1511,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
                     ),
                   ),
                   const Text(
-                    'Gemini Live',
+                    'Ollama',
                     style: TextStyle(color: _liveMuted, fontSize: 12),
                   ),
                 ],
@@ -1469,6 +1519,56 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 _RoomNotice(text: _error!),
+              ],
+              if (_connected) ...[
+                const SizedBox(height: 12),
+                _MessageBubble(_messages.last),
+                if (_voiceFailed) ...[
+                  _RoomNotice(
+                    text:
+                        'Не удалось озвучить ответ. Установите голос $_locale и повторите воспроизведение.',
+                  ),
+                  if (Platform.isAndroid)
+                    TextButton(
+                      onPressed: _installVoice,
+                      child: const Text('Установить голос'),
+                    ),
+                ],
+                TextButton.icon(
+                  onPressed: _connecting || _micEnabled
+                      ? null
+                      : _assistantSpeaking
+                      ? _stopVoice
+                      : () => _speak(_messages.last.interviewerText),
+                  icon: Icon(
+                    _assistantSpeaking
+                        ? Icons.stop_rounded
+                        : Icons.volume_up_rounded,
+                  ),
+                  label: Text(_assistantSpeaking ? 'Остановить' : 'Прослушать'),
+                ),
+                if (!_finished && widget.config.training && !_connecting)
+                  _hintCard(),
+                if (!_finished)
+                  TextField(
+                    controller: _answer,
+                    enabled: !_connecting && !_micEnabled,
+                    minLines: 1,
+                    maxLines: 4,
+                    maxLength: 4000,
+                    decoration: InputDecoration(
+                      hintText: _micEnabled
+                          ? 'Говорите…'
+                          : 'Введите ответ или нажмите микрофон',
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.send_rounded),
+                        onPressed:
+                            _connecting || _micEnabled || _assistantSpeaking
+                            ? null
+                            : _connect,
+                      ),
+                    ),
+                  ),
               ],
               if (_cameraStatus != null) ...[
                 const SizedBox(height: 10),
@@ -1486,7 +1586,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
                 ),
                 const SizedBox(height: 7),
                 const Text(
-                  'Камера остаётся на устройстве. После подключения голос передаётся Gemini Live.',
+                  'Камера остаётся на устройстве. Проверьте текст диктовки перед отправкой.',
                   style: TextStyle(color: _liveMuted, height: 1.4),
                 ),
               ],
@@ -1688,10 +1788,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
               child: ValueListenableBuilder<int>(
                 valueListenable: _transcriptRevision,
                 builder: (context, _, _) {
-                  final hasTranscript =
-                      _messages.isNotEmpty ||
-                      _userDraft.isNotEmpty ||
-                      _aiDraft.isNotEmpty;
+                  final hasTranscript = _messages.isNotEmpty;
                   if (!hasTranscript) {
                     return const Center(
                       child: Padding(
@@ -1707,22 +1804,7 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
                   return ListView(
                     controller: scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    children: [
-                      ..._messages.map(_MessageBubble.new),
-                      if (_userDraft.isNotEmpty)
-                        _MessageBubble(
-                          _LiveMessage(
-                            userText: _userDraft,
-                            interviewerText: '',
-                          ),
-                          isDraft: true,
-                        ),
-                      if (_aiDraft.isNotEmpty)
-                        _MessageBubble(
-                          _LiveMessage(userText: '', interviewerText: _aiDraft),
-                          isDraft: true,
-                        ),
-                    ],
+                    children: [..._messages.map(_MessageBubble.new)],
                   );
                 },
               ),
@@ -1776,12 +1858,12 @@ class _LiveInterviewRoomState extends State<LiveInterviewRoom> {
               icon: _micEnabled && !_assistantSpeaking
                   ? Icons.mic_rounded
                   : Icons.mic_off_rounded,
-              label: !_micEnabled
-                  ? 'Микрофон выкл.'
-                  : _assistantSpeaking
-                  ? 'Пауза'
-                  : 'Микрофон',
-              onTap: _toggleMicrophone,
+              label: _finished
+                  ? 'Итог'
+                  : _micEnabled
+                  ? 'Стоп'
+                  : 'Диктовка',
+              onTap: _finished ? _endInterview : _toggleMicrophone,
             ),
             _RoomControl(
               icon: _cameraEnabled

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "IT Interview Platform API",
-    "version": "1.0.0-draft.5",
+    "version": "1.0.0-draft.7",
     "description": "P0 contract. Implemented: auth, catalog, practice, reports, history, companies, fixed templates, invitations, candidate and recruiter transcripts, notes, plans, and local session quotas."
   },
   "servers": [
@@ -12,6 +12,64 @@
   ],
   "security": [],
   "paths": {
+    "/api/v1/live/turn": {
+      "post": {
+        "operationId": "localInterviewTurn",
+        "description": "Send submitted answers only. Empty history starts private practice. Eight answers or under 45 seconds after an answer returns feedback.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeContext"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Question or feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "text",
+                    "finished"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "finished": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid context"
+          },
+          "401": {
+            "description": "Login required"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Model unavailable or busy"
+          }
+        }
+      }
+    },
     "/actuator/health": {
       "get": {
         "operationId": "getHealth",
@@ -1139,6 +1197,16 @@
               }
             }
           },
+          "400": {
+            "description": "Missing or invalid Idempotency-Key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -1190,16 +1258,6 @@
           },
           "503": {
             "description": "Service unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Missing or invalid Idempotency-Key",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1671,6 +1729,16 @@
               }
             }
           },
+          "400": {
+            "description": "Missing or invalid Idempotency-Key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -1693,16 +1761,6 @@
           },
           "409": {
             "description": "State or idempotency conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Missing or invalid Idempotency-Key",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3386,16 +3444,6 @@
         ],
         "operationId": "listVacancyTemplates",
         "responses": {
-          "404": {
-            "description": "Resource unavailable in the caller scope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "200": {
             "description": "Published and draft template versions",
             "content": {
@@ -3495,6 +3543,16 @@
               }
             }
           },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Operation forbidden or consent missing",
             "content": {
@@ -3505,8 +3563,8 @@
               }
             }
           },
-          "401": {
-            "description": "Missing or invalid credentials",
+          "404": {
+            "description": "Resource unavailable in the caller scope",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4925,6 +4983,241 @@
           }
         }
       }
+    },
+    "/api/v1/me/resume": {
+      "get": {
+        "operationId": "readPracticeProfile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "savePracticeProfile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeProfile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePracticeProfile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/resumes/parse": {
+      "post": {
+        "operationId": "classifyPracticeResume",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/live/suggestion": {
+      "post": {
+        "operationId": "practiceSuggestion",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "context",
+                  "question"
+                ],
+                "properties": {
+                  "context": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PracticeContext"
+                      },
+                      {
+                        "required": [
+                          "profile"
+                        ]
+                      }
+                    ]
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "previous": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "text",
+                    "finished"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "finished": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6037,6 +6330,112 @@
           "expiresAt",
           "boundCandidateId"
         ]
+      },
+      "PracticeProfile": {
+        "type": "object",
+        "required": [
+          "experience",
+          "projects",
+          "skills",
+          "education"
+        ],
+        "properties": {
+          "experience": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "projects": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "skills": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "education": {
+            "type": "string",
+            "maxLength": 600
+          }
+        }
+      },
+      "PracticeContext": {
+        "type": "object",
+        "required": [
+          "industry",
+          "profession",
+          "language",
+          "level",
+          "durationMinutes",
+          "history"
+        ],
+        "properties": {
+          "industry": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "profession": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "language": {
+            "enum": [
+              "ENGLISH",
+              "RUSSIAN",
+              "KAZAKH",
+              "KAZAKH_RUSSIAN_MIXED"
+            ]
+          },
+          "level": {
+            "enum": [
+              "INTERN",
+              "JUNIOR",
+              "MIDDLE",
+              "SENIOR"
+            ]
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 30
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "answer"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "answer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              }
+            }
+          },
+          "jobDescription": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PracticeProfile"
+          },
+          "secondsLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1800
+          }
+        }
       }
     }
   }

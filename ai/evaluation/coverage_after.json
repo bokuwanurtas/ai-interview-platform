@@ -1,0 +1,102 @@
+[
+  {
+    "query": "Как работает HashMap при коллизиях ключей?",
+    "expected": "collision",
+    "results": [
+      "0.816|software|Java HashMap equals hashCode|What is a Collision in HashMap?",
+      "0.722|software|Java HashMap equals hashCode|How HashMap Works in a Multi-threaded Environment?",
+      "0.713|software|Java HashMap equals hashCode|How HashMap Works Internally?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "Как Spring внедряет зависимости через конструктор?",
+    "expected": "dependency injection|constructor injection",
+    "results": [
+      "0.690|software|Java Spring Spring Boot|What is Dependency Injection?",
+      "0.633|software|Java Spring Spring Boot|Difference between constructor, setter and field injection?",
+      "0.614|software|Java Spring Spring Boot|How to create a Bean in Spring?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "Как Hibernate загружает связанные объекты лениво?",
+    "expected": "lazy",
+    "results": [
+      "0.674|software|Java Hibernate JPA|What is the Difference Between Lazy and Eager Loading?",
+      "0.604|software|frontend|How does lazy loading work for images and code?",
+      "0.600|software|Java Hibernate JPA|What is LazyInitializationException and How to Avoid It?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "How does Kafka divide partitions among consumers in a group?",
+    "expected": "consumer group|rebalance",
+    "results": [
+      "0.774|software|microservices|How do Kafka partitions and consumer groups work, and what are the ordering guarantees?",
+      "0.747|software|Java Kafka|How Does Consumer Balancing Work in a Group?",
+      "0.741|software|Java Kafka|Can You Have More Consumers Than Partitions?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "How does the JVM collect garbage?",
+    "expected": "garbage|gc",
+    "results": [
+      "0.641|software|Java Memory and Garbage Collection|What is Garbage Collection?",
+      "0.639|software|javascript|How does garbage collection work, and what causes memory leaks?",
+      "0.619|software|Java Memory and Garbage Collection|What is a heap dump?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "How do you use useEffect in React?",
+    "expected": "useeffect",
+    "results": [
+      "0.808|software|react|How does useEffect work? Explain dependencies and cleanup.",
+      "0.789|software|react|useEffect vs useLayoutEffect?",
+      "0.762|software|react|What is useRef and when do you use it?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "What are generics in TypeScript?",
+    "expected": "generic",
+    "results": [
+      "0.844|software|typescript|What are generics and constraints?",
+      "0.707|software|typescript|How does generic inference work, and what are const type parameters, defaults and NoInfer?",
+      "0.690|software|typescript|Overloads vs generics vs union parameters: how do you choose?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "Зачем нужен VACUUM в PostgreSQL?",
+    "expected": "vacuum",
+    "results": [
+      "0.843|software|databases|What is VACUUM and why does a database need it?",
+      "0.827|software|Java Databases SQL PostgreSQL|What is VACUUM in PostgreSQL?",
+      "0.774|software|postgres|What do VACUUM, VACUUM FULL, and autovacuum do?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "What is the purpose of a Redis eviction policy?",
+    "expected": "eviction|evict",
+    "results": [
+      "0.690|software|Java Redis|How Do TTL, Key Expiration, and Memory Eviction Policies Work in Redis?",
+      "0.597|software|Java Redis|What is Redis and Why is It So Fast with a Single-Threaded Model?",
+      "0.596|software|databases|What are common Redis use cases and what are its limitations?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "How does Node.js handle its event loop?",
+    "expected": "event loop",
+    "results": [
+      "0.803|software|nodejs|Explain the Node.js event loop and its phases. How does it differ from the browser's?",
+      "0.786|software|nodejs|What does it mean to block the event loop, and how do you detect and fix it?",
+      "0.698|software|nodejs|How does EventEmitter work and what is special about the 'error' event?"
+    ],
+    "rank": 1
+  }
+]

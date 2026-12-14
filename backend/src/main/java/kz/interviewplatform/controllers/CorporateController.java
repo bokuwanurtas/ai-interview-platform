@@ -13,6 +13,7 @@ import kz.interviewplatform.dto.CorporateDtos.Token;
 import kz.interviewplatform.dto.InvitationDtos;
 import kz.interviewplatform.services.CompanyInvitations;
 import kz.interviewplatform.services.CompanySessions;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,15 +21,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 class CorporateController {
 
     private final CompanyInvitations invitations;
     private final CompanySessions sessions;
-
-    CorporateController(CompanyInvitations invitations, CompanySessions sessions) {
-        this.invitations = invitations;
-        this.sessions = sessions;
-    }
 
     @PostMapping("/api/v1/companies/{cid}/invitations")
     ResponseEntity<InvitationDtos.Issued> issue(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID cid,

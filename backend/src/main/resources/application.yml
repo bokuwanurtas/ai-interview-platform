@@ -18,8 +18,9 @@ spring:
 ai:
   mode: ${AI_MODE:mock}
   live:
-    api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_LIVE_MODEL:gemini-3.8-live}
+    base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+    model: ${OLLAMA_MODEL:interviewer}
+    gpu-layers: ${OLLAMA_GPU_LAYERS:0}
 management:
   endpoints:
     web:

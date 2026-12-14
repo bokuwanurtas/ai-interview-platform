@@ -38,7 +38,12 @@ class SecurityConfigurationTest {
     @Test
     void profileRequiresBearerAndCookieMutationRequiresCsrf() throws Exception {
         mvc.perform(get("/api/v1/me").servletPath("/api/v1/me")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/live/token").servletPath("/api/v1/live/token"))
+        mvc.perform(post("/api/v1/live/turn").servletPath("/api/v1/live/turn"))
+                .andExpect(status().isUnauthorized());
+        for (String route : new String[]{"/api/v1/live/suggestion", "/api/v1/resumes/parse"}) {
+            mvc.perform(post(route).servletPath(route)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get("/api/v1/me/resume").servletPath("/api/v1/me/resume"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/refresh").servletPath("/api/v1/auth/refresh"))
                 .andExpect(status().isForbidden());

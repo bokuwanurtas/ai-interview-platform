@@ -69,13 +69,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Врач общей практики'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.ensureVisible(find.byType(TextField));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
       'Опыт работы с пациентами и медицинской документацией.',
     );
-    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    scroll.position.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
     expect(
       tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
@@ -90,6 +100,41 @@ void main() {
       isTrue,
     );
     expect(find.text('Перейти в комнату интервью'), findsOneWidget);
+  });
+
+  testWidgets('a reviewed profile enables optional private coaching', (
+    tester,
+  ) async {
+    await pumpSignedInHome(tester);
+    await tester.ensureVisible(find.text('Начать живое интервью'));
+    await tester.tap(find.text('Начать живое интервью'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('Добавить резюме'),
+      find.byType(ListView).last,
+      const Offset(0, -220),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Добавить резюме'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'Java developer');
+    await tester.dragUntilVisible(
+      find.text('Использовать в интервью'),
+      find.byType(ListView).last,
+      const Offset(0, -180),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Использовать в интервью'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Тренировка с подсказками'), findsOneWidget);
   });
 
   testWidgets('company invitation requires consent before the interview', (

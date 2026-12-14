@@ -1,0 +1,7 @@
+services:
+  postgres:
+    image: interview-postgres-vector:18.6-0.8.3
+    build: ./infra/postgres
+  backend:
+    environment:
+      AI_RAG_ENABLED: "true"

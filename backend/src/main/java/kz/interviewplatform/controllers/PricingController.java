@@ -7,6 +7,7 @@ import kz.interviewplatform.dto.PricingDtos.Limit;
 import kz.interviewplatform.dto.PricingDtos.Plan;
 import kz.interviewplatform.dto.QuotaDtos;
 import kz.interviewplatform.services.PracticeQuota;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 class PricingController {
 
     private static final List<Plan> PLANS = List.of(
@@ -25,7 +27,6 @@ class PricingController {
             planned("ENTERPRISE", "COMPANY", 49990, "COMPANY_SESSION", 100));
     private final PracticeQuota quota;
 
-    PricingController(PracticeQuota quota) { this.quota = quota; }
 
     @GetMapping("/api/v1/plans")
     List<Plan> plans(@RequestParam(defaultValue = "") String audience) {

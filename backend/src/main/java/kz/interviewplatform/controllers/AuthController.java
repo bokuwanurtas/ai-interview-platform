@@ -20,6 +20,7 @@ import kz.interviewplatform.security.AuthSettings;
 import kz.interviewplatform.security.RequestRateLimiter;
 import kz.interviewplatform.services.AuthService;
 import kz.interviewplatform.services.CompanyWorkspace;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
 @RestController
+@RequiredArgsConstructor
 class AuthController {
     private static final String COOKIE = "refresh_token";
     private static final Set<String> LOCALES = Set.of("RU", "KZ", "EN");
@@ -40,13 +42,6 @@ class AuthController {
     private final AuthService service;
     private final AuthSettings settings;
     private final RequestRateLimiter limiter;
-
-    AuthController(AuthService service, AuthSettings settings, RequestRateLimiter limiter, CompanyWorkspace companies) {
-        this.companies = companies;
-        this.service = service;
-        this.settings = settings;
-        this.limiter = limiter;
-    }
 
     @PostMapping("/api/v1/auth/register")
     ResponseEntity<AuthSessionDtos.User> register(@Valid @RequestBody Registration input, HttpServletRequest request) {

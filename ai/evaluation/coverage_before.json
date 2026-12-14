@@ -1,0 +1,102 @@
+[
+  {
+    "query": "Как работает HashMap при коллизиях ключей?",
+    "expected": "collision",
+    "results": [
+      "0.550|software|Data Structures|Explain how a hash table works.",
+      "0.545|software|Data Structures|Design and implement a concurrent hash map.",
+      "0.507|software|Data Structures|What is a linked list and how does it work?"
+    ],
+    "rank": null
+  },
+  {
+    "query": "Как Spring внедряет зависимости через конструктор?",
+    "expected": "dependency injection|constructor injection",
+    "results": [
+      "0.530|software|Front-end|Can you explain the concept of 'state' in React?",
+      "0.518|software|General Programming|What is the purpose of a constructor?",
+      "0.509|software|Front-end|Explain the use of hooks in React."
+    ],
+    "rank": null
+  },
+  {
+    "query": "Как Hibernate загружает связанные объекты лениво?",
+    "expected": "lazy",
+    "results": [
+      "0.587|software|Front-end|What is lazy loading in web development?",
+      "0.534|software|Front-end|How would you optimize a website's load time?",
+      "0.520|software|DevOps|What is Kubernetes and how does it relate to containerization?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "How does Kafka divide partitions among consumers in a group?",
+    "expected": "consumer group|rebalance",
+    "results": [
+      "0.514|hr|Team Collaboration|How do you handle disagreements within a team?",
+      "0.507|hr|Team Collaboration|What role do you usually play in group settings?",
+      "0.450|software|Distributed Systems|Explain the Raft consensus algorithm."
+    ],
+    "rank": null
+  },
+  {
+    "query": "How does the JVM collect garbage?",
+    "expected": "garbage|gc",
+    "results": [
+      "0.532|software|Low-level Systems|Implement a garbage collector for a programming language.",
+      "0.466|software|Version Control|How do you handle code conflicts in a team project?",
+      "0.421|hr|Team Collaboration|How do you handle disagreements within a team?"
+    ],
+    "rank": 1
+  },
+  {
+    "query": "How do you use useEffect in React?",
+    "expected": "useeffect",
+    "results": [
+      "0.646|software|Front-end|Explain the use of hooks in React.",
+      "0.603|software|Front-end|Can you explain the concept of 'state' in React?",
+      "0.515|software|Web Development|How does a web browser render a web page?"
+    ],
+    "rank": null
+  },
+  {
+    "query": "What are generics in TypeScript?",
+    "expected": "generic",
+    "results": [
+      "0.550|software|General Programming|What is a design pattern, and can you name a few?",
+      "0.536|software|General Programming|What is the purpose of a constructor?",
+      "0.523|software|General Programming|What is an abstract class, and how is it different from an interface?"
+    ],
+    "rank": null
+  },
+  {
+    "query": "Зачем нужен VACUUM в PostgreSQL?",
+    "expected": "vacuum",
+    "results": [
+      "0.536|software|Back-end|What is the difference between SQL and NoSQL databases?",
+      "0.522|software|Database and SQL|What is a database index, and why is it important?",
+      "0.517|software|Back-end|How do NoSQL databases handle data scaling compared to traditional SQL databases?"
+    ],
+    "rank": null
+  },
+  {
+    "query": "What is the purpose of a Redis eviction policy?",
+    "expected": "eviction|evict",
+    "results": [
+      "0.428|software|Version Control|What is code refactoring, and why is it important?",
+      "0.425|software|Version Control|What is Git rebase, and when would you use it?",
+      "0.416|hr|Work Style|How do you ensure productivity when working remotely?"
+    ],
+    "rank": null
+  },
+  {
+    "query": "How does Node.js handle its event loop?",
+    "expected": "event loop",
+    "results": [
+      "0.563|software|Web Development|How does a web browser render a web page?",
+      "0.546|software|Front-end|Explain event delegation in JavaScript.",
+      "0.524|software|Front-end|Explain the use of hooks in React."
+    ],
+    "rank": null
+  }
+]

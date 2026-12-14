@@ -27,7 +27,9 @@
 		<key>NSCameraUsageDescription</key>
 		<string>Камера используется для локального превью во время тренировочного интервью. Видео не отправляется AI.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Микрофон передаёт голос в Gemini Live только после согласия для проведения интервью.</string>
+		<string>Микрофон используется для диктовки ответа.</string>
+        <key>NSSpeechRecognitionUsageDescription</key>
+        <string>Распознавание речи переводит ответ в текст.</string>
 		<key>NSAppTransportSecurity</key>
 		<dict>
 			<key>NSAllowsLocalNetworking</key>

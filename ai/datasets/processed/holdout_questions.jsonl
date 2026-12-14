@@ -1,0 +1,42 @@
+{"question": "What would you do if you disagreed with your manager?", "source": "hr"}
+{"question": "What is a stored procedure, and when would you use one?", "source": "software"}
+{"question": "What is a load balancer, and why is it used in web applications?", "source": "software"}
+{"question": "What is Blue-Green deployment, and when would you use it?", "source": "software"}
+{"question": "Create an efficient algorithm for real-time anomaly detection in network traffic.", "source": "software"}
+{"question": "Describe the concept of microservices architecture.", "source": "software"}
+{"question": "What is OAuth, and how does it work?", "source": "software"}
+{"question": "Describe a project where teamwork was essential to success.", "source": "hr"}
+{"question": "Describe the use of Docker in a DevOps environment.", "source": "software"}
+{"question": "Describe the purpose of branching in version control.", "source": "software"}
+{"question": "What motivates you to come to work every day?", "source": "hr"}
+{"question": "What is infrastructure as code (IaC)?", "source": "software"}
+{"question": "Describe a time you led a project or team.", "source": "hr"}
+{"question": "Create a secure and scalable authentication system for a web application.", "source": "software"}
+{"question": "How do you respond when a teammate isn't pulling their weight?", "source": "hr"}
+{"question": "Describe the MVC architecture.", "source": "software"}
+{"question": "What is Docker, and how does it work?", "source": "software"}
+{"question": "What tools or methods help you stay organized?", "source": "hr"}
+{"question": "What is a merge conflict, and how do you resolve it in Git?", "source": "software"}
+{"question": "What type of company culture do you thrive in?", "source": "hr"}
+{"question": "Tell me about a time you were highly motivated to achieve a goal.", "source": "hr"}
+{"question": "What is unit testing, and why is it important?", "source": "software"}
+{"question": "What is normalization in database design?", "source": "software"}
+{"question": "What is a CDN (Content Delivery Network)?", "source": "software"}
+{"question": "What is a cookie, and how does it work?", "source": "software"}
+{"question": "Discuss the advantages and disadvantages of using an ORM tool.", "source": "software"}
+{"question": "What are microservices and how do they differ from monolithic architectures?", "source": "software"}
+{"question": "Explain how a blockchain works and how to implement one.", "source": "software"}
+{"question": "How do you organize and prioritize your daily tasks?", "source": "hr"}
+{"question": "Explain the difference between '==' and '===' in JavaScript.", "source": "software"}
+{"question": "Create a system to efficiently match job seekers with job postings.", "source": "software"}
+{"question": "Implement Google's PageRank algorithm.", "source": "software"}
+{"question": "Explain the concept of recursion.", "source": "software"}
+{"question": "Design a scalable notification system for a social network.", "source": "software"}
+{"question": "Explain the importance of caching in web applications.", "source": "software"}
+{"question": "What is the importance of SEO in web development?", "source": "software"}
+{"question": "Describe the process of password hashing and salting.", "source": "software"}
+{"question": "How do you stay motivated during repetitive tasks?", "source": "hr"}
+{"question": "What is database denormalization, and when is it appropriate?", "source": "software"}
+{"question": "Explain the concept of 'closure' in JavaScript.", "source": "software"}
+{"question": "Design a scalable and reliable messaging system for a large corporation.", "source": "software"}
+{"question": "What is Git, and how does it work?", "source": "software"}

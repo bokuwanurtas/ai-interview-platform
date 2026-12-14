@@ -152,3 +152,15 @@ Auth + catalog. Реализовать регистрацию, вход, refresh
 - Java-?????? ?????????? ? `controllers`, `services`, `security`, `dto`, `models`, `repositories` ? `config`. ????????, ???? API ? ???????? ?????????.
 - PASS: `.\mvnw.cmd -o clean verify` ? `backend` (2 ????? Spring Security, JDK 26.0.1, ??????? ?????? Java 21). PASS: `npm.cmd ci` ? `npm.cmd run build` ? `frontend`.
 - PASS: `node scripts/test-auth-catalog.mjs http://127.0.0.1:58197`, `node scripts/test-practice.mjs http://127.0.0.1:58197`, `node scripts/test-practice-report.mjs http://127.0.0.1:58198` ? `node scripts/test-company-workspace.mjs http://127.0.0.1:58198` ?? ????????? ????????? PostgreSQL 18.4 ? ?????????????? ???????. ?????????????? ???????? ? ??????? Compose ?? ???????????.
+
+## Mobile practice — 2026-12-14
+
+Flutter uses authenticated POST /api/v1/live/turn with the local Ollama interviewer model. Device speech services handle optional dictation and playback. History stays in device preferences and is resubmitted for each turn. No employer access or hiring score. See mobile/README.md.
+
+## Private practice coaching — 2026-12-14
+
+V11 adds one opt-in profile per authenticated owner. Flutter extracts text locally, prompts for review and requests Ollama line classification. Practice suggestions are a separate request from interview turns. Simulation defaults to no suggestions. No change to company submissions. See mobile/README.md.
+
+## Private RAG — 2026-12-14
+
+Optional Compose overlay adds pgvector to PostgreSQL 18.6. PracticeKnowledge uses local BGE-M3 and development-only question prompts. No raw answer keys, personal data or applicant selection records enter the shared index. See ../ai/rag/README.md from the platform root.

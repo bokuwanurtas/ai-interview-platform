@@ -1868,7 +1868,7 @@ class _DemoNotice extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'В live-режиме голос и контекст вакансии передаются Gemini после согласия. '
+              'Текст интервью обрабатывает локальная модель Ollama. История хранится на устройстве. '
               'Видео остаётся на устройстве; оценка пригодности к найму не создаётся.',
               style: TextStyle(color: _ink, fontSize: 12, height: 1.45),
             ),

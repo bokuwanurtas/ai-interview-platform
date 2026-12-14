@@ -14,6 +14,7 @@ import kz.interviewplatform.dto.PracticeReportDtos;
 import kz.interviewplatform.dto.PracticeSessionDtos;
 import kz.interviewplatform.services.CompanySessions;
 import kz.interviewplatform.services.PracticeService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,12 +22,12 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 class PracticeController {
 
     private final PracticeService practice;
 
     private final CompanySessions company;
-    PracticeController(PracticeService practice, CompanySessions company) { this.practice = practice; this.company = company; }
 
     @PostMapping("/api/v1/practice/interviews")
     ResponseEntity<PracticeSessionDtos.Session> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Config config) {
