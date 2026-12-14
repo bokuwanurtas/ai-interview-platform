@@ -1,7 +1,13 @@
 .env
+.env.*
+!.env.example
 node_modules/
 dist/
 target/
 .day1-local/
 .idea/
 *.iml
+.DS_Store
+*.log
+*.pem
+*.key
