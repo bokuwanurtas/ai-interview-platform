@@ -1,8 +1,6 @@
 import { CandidateTranscript } from './CorporateInterview';
 import { PracticeEntitlement } from './PricingPanel';
-import { PracticeReport } from './PracticeReview';
-import { ChoiceGroup, languageOptions, levelOptions } from './ChoiceGroup';
-import { replacePath, useLeaveGuard } from './router';
+import { PracticeHistory, PracticeReport } from './PracticeReview';
 import { InterviewMedia } from './InterviewMedia';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, authorizedRequest, specializations } from './api';
@@ -19,9 +17,10 @@ type Session = {
   currentQuestion: { id: string; ordinal: number; text: string; topic: string; technology: string; source: string } | null;
 };
 
-const modeOptions = [{ value: 'PRACTICE', label: 'Практика' }, { value: 'SIMULATION', label: 'Симуляция' }];
-const countOptions = ['1', '2', '3', '4', '5'].map((value) => ({ value, label: value }));
-const durationOptions = [{ value: '600', label: '10 минут' }, { value: '900', label: '15 минут' }];
+const languages = [
+  ['RUSSIAN', 'Русский'], ['ENGLISH', 'English'], ['KAZAKH', 'Қазақша'],
+  ['KAZAKH_RUSSIAN_MIXED', 'Қазақша + Русский'],
+];
 
 function practicePath(id: string) {
   return '/app/interviews/' + id;
@@ -59,7 +58,6 @@ export function PracticePanel() {
   const startKey = useRef<string | undefined>(undefined);
   const pendingAnswer = useRef<{ question: string; text: string; key: string } | undefined>(undefined);
   const loadingExisting = id && !session;
-  useLeaveGuard(answer.trim() ? 'Черновик ответа будет потерян. Продолжить?' : undefined);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -132,7 +130,7 @@ export function PracticePanel() {
           questionCount: Number(data.get('questionCount')), durationSeconds: Number(data.get('durationSeconds')),
         }),
       });
-      replacePath(practicePath(created.id));
+      window.history.replaceState(null, '', practicePath(created.id));
       setSession(created);
       setId(created.id);
     } catch (failure) {
@@ -248,24 +246,19 @@ export function PracticePanel() {
     actionKeys.current.clear();
     startKey.current = undefined;
     pendingAnswer.current = undefined;
-    replacePath('/app/interviews/new');
+    window.history.replaceState(null, '', '/app/interviews/new');
   }
 
-  const locked = busy || remaining === 0;
-  const lowTime = remaining !== null && remaining < 60;
-
   return (
+    <>
     <section aria-labelledby="practice-heading">
       <h2 id="practice-heading">{session?.kind === 'COMPANY' ? 'Интервью компании' : 'Тренировочное интервью'}</h2>
-      <p className="meta">Источник вопросов: {session?.kind === 'COMPANY' ? 'фиксированный шаблон компании' : 'MOCK'}</p>
+      <p>Источник вопросов: {session?.kind === 'COMPANY' ? 'фиксированный шаблон компании' : 'MOCK'}</p>
       {session?.kind !== 'COMPANY' && <PracticeEntitlement revision={(session?.id ?? '') + ':' + (session?.status ?? '')} />}
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Выполняем запрос…</p>}
-      {loadingExisting && !busy && <div className="actions">
-        <button type="button" onClick={() => { void update(id); }}>Загрузить сессию</button>
-      </div>}
-
-      {!id && <form className="form-grid" onSubmit={create}>
+      {loadingExisting && !busy && <button type="button" onClick={() => { void update(id); }}>Загрузить сессию</button>}
+      {!id && <form onSubmit={create}>
         <label>Специализация
           <select name="specialization" defaultValue="BACKEND">
             {categories.length === 0 ? <option value="BACKEND">Backend</option>
@@ -273,63 +266,51 @@ export function PracticePanel() {
           </select>
         </label>
         <label>Технологии через запятую <input name="technologies" placeholder="Go, SQL, C++" required /></label>
-        <ChoiceGroup legend="Уровень" name="level" defaultValue="JUNIOR" options={levelOptions} />
-        <ChoiceGroup legend="Режим" name="mode" defaultValue="PRACTICE" options={modeOptions} />
-        <ChoiceGroup legend="Язык интервью" name="language" defaultValue="RUSSIAN" options={languageOptions} />
-        <ChoiceGroup legend="Количество вопросов" name="questionCount" defaultValue="5" options={countOptions} />
-        <ChoiceGroup legend="Длительность" name="durationSeconds" defaultValue="900" options={durationOptions} />
-        <div className="actions form-grid-full">
-          <button disabled={busy}>Создать сессию</button>
-        </div>
+        <label>Уровень
+          <select name="level" defaultValue="JUNIOR">
+            <option value="INTERN">Intern</option><option value="JUNIOR">Junior</option>
+            <option value="MIDDLE">Middle</option><option value="SENIOR">Senior</option>
+          </select>
+        </label>
+        <label>Язык <select name="language">{languages.map(([value, label]) =>
+          <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Режим <select name="mode"><option value="PRACTICE">Практика</option>
+          <option value="SIMULATION">Симуляция</option></select></label>
+        <label>Количество вопросов <input name="questionCount" type="number" min="1" max="5" defaultValue="5" required /></label>
+        <label>Длительность <select name="durationSeconds" defaultValue="900">
+          <option value="600">10 минут</option><option value="900">15 минут</option>
+        </select></label>
+        <button disabled={busy}>Создать сессию</button>
       </form>}
-
       {session?.status === 'CREATED' && <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={start}>Начать интервью</button>
-        <button type="button" className="danger" disabled={busy} onClick={() => { void act('cancel'); }}>Отменить</button>
+        <button type="button" disabled={busy} onClick={start}>Начать интервью</button>
+        <button type="button" disabled={busy} onClick={() => { void act('cancel'); }}>Отменить</button>
       </div>}
-
-      {session?.status === 'IN_PROGRESS' && session.currentQuestion && <form className="question-card" onSubmit={submit}>
-        <div className="question-meta">
-          <span>Вопрос {session.currentQuestion.ordinal} из {session.targetQuestions}</span>
-          <span>{session.currentQuestion.topic}</span>
-          {remaining !== null && <span className="timer" data-low={lowTime}>
-            Осталось {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
-          </span>}
-        </div>
-        <p className="question-text">{session.currentQuestion.text}</p>
+      {session?.status === 'IN_PROGRESS' && session.currentQuestion && <form onSubmit={submit}>
+        <p>Вопрос {session.currentQuestion.ordinal} из {session.targetQuestions} · {session.currentQuestion.topic}</p>
+        {remaining !== null && <p>Осталось {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</p>}
+        <p>{session.currentQuestion.text}</p>
         {session.kind !== 'COMPANY' && <InterviewMedia question={session.currentQuestion.text} language={session.language}
-          disabled={locked} onTranscript={(text) =>
+          disabled={busy || remaining === 0} onTranscript={(text) =>
             setAnswer((previous) => (previous ? previous + ' ' + text : text).slice(0, 8000))} />}
         <label>Ответ <textarea value={answer} onChange={(event) => setAnswer(event.target.value)}
-          rows={6} maxLength={8000} required disabled={locked} /></label>
-        <div className="actions">
-          <button disabled={locked}>Отправить ответ</button>
-          <button type="button" disabled={locked} onClick={() => { void act('skip'); }}>Пропустить</button>
-          {id && <button type="button" disabled={busy} onClick={() => { void update(id); }}>Обновить вопрос</button>}
-        </div>
-        <div className="actions actions-end">
-          <button type="button" disabled={locked} onClick={() => { void act('finish'); }}>Завершить досрочно</button>
-          {session.kind !== 'COMPANY' && <button type="button" className="danger" disabled={locked}
-            onClick={() => { void act('cancel'); }}>Отменить</button>}
-        </div>
+          rows={5} maxLength={8000} required disabled={busy || remaining === 0} /></label>
+        <button disabled={busy || remaining === 0}>Отправить ответ</button>
+        <button type="button" disabled={busy || remaining === 0} onClick={() => { void act('skip'); }}>Пропустить</button>
+        <button type="button" disabled={busy || remaining === 0} onClick={() => { void act('finish'); }}>Завершить досрочно</button>
+        {session.kind !== 'COMPANY' && <button type="button" disabled={busy || remaining === 0} onClick={() => { void act('cancel'); }}>Отменить</button>}
+        {id && <button type="button" disabled={busy} onClick={() => { void update(id); }}>Обновить вопрос</button>}
       </form>}
-
-      {session?.status === 'COMPLETED' && <p role="status">Интервью завершено. Ответов сохранено: {session.answeredCount}.</p>}
-      {session?.status === 'EXPIRED' && <p role="status">Время интервью истекло. Ответов сохранено: {session.answeredCount}.</p>}
+      {session?.status === 'COMPLETED' && <p>Интервью завершено. Ответов сохранено: {session.answeredCount}.</p>}
+      {session?.status === 'EXPIRED' && <p>Время интервью истекло. Ответов сохранено: {session.answeredCount}.</p>}
       {session?.kind === 'COMPANY' && ['COMPLETED', 'EXPIRED'].includes(session.status) && <CandidateTranscript key={session.id} id={session.id} />}
-      {session?.kind === 'PRACTICE' && ['COMPLETED', 'EXPIRED', 'CANCELLED'].includes(session.status) && <>
-        <PracticeReport key={session.id} id={session.id} />
-        <div className="actions">
-          <button type="button" className="danger" disabled={busy} onClick={() => { void deletePractice(); }}>
-            Удалить приватную сессию
-          </button>
-        </div>
-      </>}
-      {id && <div className="actions">
-        <button type="button" disabled={busy} onClick={() => {
-          if (!answer.trim() || window.confirm('Черновик ответа будет потерян. Продолжить?')) reset();
-        }}>Новая сессия</button>
-      </div>}
+      {session?.kind === 'PRACTICE' && ['COMPLETED', 'EXPIRED', 'CANCELLED'].includes(session.status) &&
+        <div><PracticeReport key={session.id} id={session.id} />
+          <button type="button" disabled={busy} onClick={() => { void deletePractice(); }}>Удалить приватную сессию</button>
+        </div>}
+      {id && <p><button type="button" disabled={busy} onClick={() => { if (!answer.trim() || window.confirm('Черновик ответа будет потерян. Продолжить?')) reset(); }}>Новая сессия</button></p>}
     </section>
+    <PracticeHistory revision={(session?.id ?? '') + ':' + (session?.status ?? '')} />
+    </>
   );
 }

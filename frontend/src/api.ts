@@ -2,8 +2,6 @@ export type User = {
   id: string;
   email: string;
   displayName: string | null;
-  uiLocale: string | null;
-  preferredLanguage: string | null;
   admin: boolean;
 };
 
@@ -104,32 +102,4 @@ export function specializations(signal: AbortSignal) {
 export function technologies(specialization: string, q: string, signal: AbortSignal) {
   const params = new URLSearchParams({ specialization, q });
   return request<{ items: Technology[]; total: number }>('/catalog/technologies?' + params, { signal });
-}
-
-export function updateProfile(changes: { displayName?: string; preferredLanguage?: string }): Promise<User> {
-  return authorizedRequest<User>('/me', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(changes),
-  });
-}
-
-export type LiveTokenRequest = {
-  industry: string;
-  profession: string;
-  jobDescription: string;
-  language: string;
-  level: string;
-  durationMinutes: number;
-};
-
-export type LiveCredential = { token: string; model: string; setup: Record<string, unknown> };
-
-/** Short-lived single-use Gemini Live token. The API key stays on the backend. */
-export function createLiveToken(request: LiveTokenRequest): Promise<LiveCredential> {
-  return authorizedRequest<LiveCredential>('/live/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-  });
 }
