@@ -15,7 +15,8 @@ import java.util.UUID;
 @Service
 class AuthService {
     private static final Duration FAMILY_LIFETIME = Duration.ofDays(7);
-    record User(UUID id, String email, String displayName, String uiLocale, String preferredLanguage, boolean admin) {}
+    record User(UUID id, String email, String displayName, String uiLocale, String preferredLanguage, boolean admin,
+                String accountType) {}
     record Session(User user, String accessToken, String refreshToken, Instant expires) {}
 
     private final AuthStore store;
@@ -30,9 +31,9 @@ class AuthService {
         this.dummyHash = passwords.encode(RefreshTokens.create());
     }
 
-    User register(String email, String password, String displayName) {
+    User register(String email, String password, String displayName, String accountType) {
         UUID id = UUID.randomUUID();
-        if (!store.insertUser(id, email, passwords.encode(password), displayName)) {
+        if (!store.insertUser(id, email, passwords.encode(password), displayName, accountType)) {
             throw new ApiProblem(HttpStatus.CONFLICT, "REGISTRATION_UNAVAILABLE", "Registration unavailable.");
         }
         return user(store.activeUser(id).orElseThrow());
@@ -102,7 +103,7 @@ class AuthService {
 
     private static User user(AuthStore.Account account) {
         return new User(account.id(), account.email(), account.displayName(), account.uiLocale(),
-                account.preferredLanguage(), account.admin());
+                account.preferredLanguage(), account.admin(), account.accountType());
     }
 
     static ApiProblem unauthorized() {

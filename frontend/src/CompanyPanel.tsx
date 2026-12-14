@@ -1,7 +1,6 @@
 import { CompanyRecruitment } from './CorporateInterview';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, authorizedRequest } from './api';
-import { ChoiceGroup, languageOptions, levelOptions } from './ChoiceGroup';
 
 type Company = { id: string; name: string; role: string };
 type Vacancy = { id: string; title: string; status: 'OPEN' | 'DRAFT' | 'CLOSED'; version: number };
@@ -22,36 +21,38 @@ export function CompanyPanel() {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(location.pathname === '/companies/new');
   const company = companies.find((item) => item.id === companyId);
   const vacancy = vacancies.find((item) => item.id === vacancyId);
   const path = '/companies/' + companyId;
   const editable = company && company.role !== 'REVIEWER';
 
   useEffect(() => {
+    if (!expanded) return;
     const controller = new AbortController();
     authorizedRequest<Company[]>('/companies', { signal: controller.signal })
       .then((items) => { if (!controller.signal.aborted) setCompanies(items); })
       .catch(() => { if (!controller.signal.aborted) setError('Список компаний недоступен.'); });
     return () => controller.abort();
-  }, [revision]);
+  }, [expanded, revision]);
 
   useEffect(() => {
-    if (!companyId) return;
+    if (!companyId || !expanded) return;
     const controller = new AbortController();
     authorizedRequest<{ items: Vacancy[] }>(path + '/vacancies', { signal: controller.signal })
       .then(({ items }) => { if (!controller.signal.aborted) setVacancies(items); })
       .catch(() => { if (!controller.signal.aborted) setError('Список вакансий недоступен.'); });
     return () => controller.abort();
-  }, [companyId, path, revision]);
+  }, [companyId, path, expanded, revision]);
 
   useEffect(() => {
-    if (!editable || !vacancyId) return;
+    if (!editable || !vacancyId || !expanded) return;
     const controller = new AbortController();
     authorizedRequest<Template[]>(path + '/vacancies/' + vacancyId + '/templates', { signal: controller.signal })
       .then((items) => { if (!controller.signal.aborted) setTemplates(items); })
       .catch(() => { if (!controller.signal.aborted) setError('Шаблоны недоступны.'); });
     return () => controller.abort();
-  }, [editable, vacancyId, path, revision]);
+  }, [editable, vacancyId, path, expanded, revision]);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -110,76 +111,60 @@ export function CompanyPanel() {
     });
   }
 
-  return <>
-    {error && <p role="alert">{error}</p>}
-
-    <section aria-labelledby="company-heading">
-      <p className="step">Шаг 1</p>
-      <h2 id="company-heading">Компания</h2>
+  return <section aria-labelledby="company-heading">
+    <h2 id="company-heading">Компания</h2>
+    <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Свернуть' : 'Открыть раздел компании'}
+    </button>
+    {expanded && <>
+      {error && <p role="alert">{error}</p>}
+      <form onSubmit={createCompany}>
+        <label>Название новой компании <input name="name" required maxLength={120} /></label>
+        <button disabled={busy}>Создать компанию</button>
+      </form>
       <label>Рабочая компания <select value={companyId} disabled={busy} onChange={(event) => {
         setCompanyId(event.target.value); setVacancyId(''); setVacancies([]); setTemplates([]);
       }}><option value="">Выберите компанию</option>
         {companies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
-      <form className="inline-form" onSubmit={createCompany}>
-        <label>Или создайте новую <input name="name" required maxLength={120} placeholder="Название компании" /></label>
-        <button disabled={busy}>Создать компанию</button>
-      </form>
-    </section>
-
-    {company && <section aria-labelledby="vacancy-heading">
-      <p className="step">Шаг 2</p>
-      <h2 id="vacancy-heading">Вакансия</h2>
-      <div className="inline-form">
-        <label>Текущая вакансия <select value={vacancyId} disabled={busy} onChange={(event) => {
-          setVacancyId(event.target.value); setTemplates([]);
-        }}><option value="">Выберите вакансию</option>
-          {vacancies.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      {editable && <form onSubmit={createVacancy}>
+        <label>Название вакансии <input name="title" required maxLength={160} /></label>
+        <label>Описание <textarea name="description" required maxLength={10000} /></label>
+        <label>Уровень <select name="level" defaultValue="JUNIOR">
+          <option value="INTERN">Intern</option><option value="JUNIOR">Junior</option>
+          <option value="MIDDLE">Middle</option><option value="SENIOR">Senior</option>
         </select></label>
-        {editable && vacancy && <button type="button" disabled={busy} onClick={() => { void run(() => mutation(
+        <label>Технологии через запятую <input name="technologies" required /></label>
+        <button disabled={busy}>Создать вакансию</button>
+      </form>}
+      {company && <label>Вакансия <select value={vacancyId} disabled={busy} onChange={(event) => {
+        setVacancyId(event.target.value); setTemplates([]);
+      }}><option value="">Выберите вакансию</option>
+        {vacancies.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select></label>}
+      {editable && vacancy && <>
+        <button type="button" disabled={busy} onClick={() => { void run(() => mutation(
           path + '/vacancies/' + vacancy.id, { version: vacancy.version, status: vacancy.status === 'OPEN' ? 'CLOSED' : 'OPEN' }, 'PATCH')); }}>
           {vacancy.status === 'OPEN' ? 'Закрыть вакансию' : 'Открыть вакансию'}
-        </button>}
-      </div>
-      {editable && <details className="disclosure">
-        <summary>Новая вакансия</summary>
-        <form onSubmit={createVacancy}>
-          <label>Название вакансии <input name="title" required maxLength={160} /></label>
-          <label>Описание <textarea name="description" required maxLength={10000} /></label>
-          <ChoiceGroup legend="Уровень" name="level" defaultValue="JUNIOR" options={levelOptions} />
-          <label>Технологии через запятую <input name="technologies" required placeholder="Java, PostgreSQL" /></label>
-          <div className="actions"><button disabled={busy}>Создать вакансию</button></div>
+        </button>
+        <form onSubmit={createTemplate}>
+          <label>Фиксированные вопросы (1–5, по одному на строку) <textarea name="questions" required rows={4} /></label>
+          <label>Язык шаблона <select name="language">
+            <option value="RUSSIAN">Русский</option><option value="ENGLISH">English</option>
+            <option value="KAZAKH">Қазақша</option><option value="KAZAKH_RUSSIAN_MIXED">Қазақша + Русский</option>
+          </select></label>
+          <button disabled={busy}>Сохранить шаблон</button>
         </form>
-      </details>}
-    </section>}
-
-    {editable && vacancy && <section aria-labelledby="template-heading">
-      <p className="step">Шаг 3</p>
-      <h2 id="template-heading">Шаблон вопросов</h2>
-      <form onSubmit={createTemplate}>
-        <label>Фиксированные вопросы (1–5, по одному на строку) <textarea name="questions" required rows={5} /></label>
-        <ChoiceGroup legend="Язык шаблона" name="language" defaultValue="RUSSIAN" options={languageOptions} />
-        <div className="actions"><button disabled={busy}>Сохранить шаблон</button></div>
-      </form>
-      {templates.length > 0 && <ul className="rows">{templates.map((item) => <li key={item.id}>
-        <span>{item.questions[0]?.text}</span>
-        <span className="row-end">
-          <span className={item.status === 'PUBLISHED' ? 'badge badge-success' : 'badge'}>
-            {item.status === 'PUBLISHED' ? 'Опубликован' : 'Черновик'}
-          </span>
-          {item.status === 'DRAFT' && <button type="button" className="small" disabled={busy} onClick={() => {
+        {templates.length > 0 && <ul>{templates.map((item) => <li key={item.id}>
+          {item.questions[0]?.text} · {item.status === 'PUBLISHED' ? 'Опубликован' : 'Черновик'}
+          {item.status === 'DRAFT' && <button type="button" disabled={busy} onClick={() => {
             void run(() => mutation(path + '/templates/' + item.id + '/publish', { version: item.version }));
           }}>Опубликовать</button>}
-        </span>
-      </li>)}</ul>}
-    </section>}
-
-    {company && <section aria-labelledby="recruitment-heading">
-      <p className="step">Шаг {editable ? 4 : 3}</p>
-      <h2 id="recruitment-heading">Приглашения и транскрипты</h2>
-      <CompanyRecruitment key={companyId + ':' + vacancyId} companyId={companyId}
+        </li>)}</ul>}
+      </>}
+      {company && <CompanyRecruitment key={companyId + ':' + vacancyId} companyId={companyId}
         vacancyId={vacancyId} canIssue={Boolean(editable)}
-        templateIds={vacancy?.status === 'OPEN' ? templates.filter((item) => item.status === 'PUBLISHED').map((item) => item.id) : []} />
-    </section>}
-  </>;
+        templateIds={vacancy?.status === 'OPEN' ? templates.filter((item) => item.status === 'PUBLISHED').map((item) => item.id) : []} />}
+    </>}
+  </section>;
 }

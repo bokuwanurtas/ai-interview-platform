@@ -12,13 +12,13 @@ import java.util.UUID;
 @Repository
 class AuthStore {
     record Account(UUID id, String email, String passwordHash, String displayName, String uiLocale,
-                   String preferredLanguage, boolean admin) {}
+                   String preferredLanguage, boolean admin, String accountType) {}
     record RefreshSession(UUID id, UUID userId, UUID familyId, OffsetDateTime expiresAt,
                           OffsetDateTime revokedAt, UUID replacedById) {}
 
     private static final String ACCOUNT_COLUMNS = """
             SELECT id, email_normalized AS email, password_hash, display_name,
-                   ui_locale, preferred_language, is_admin AS admin FROM users
+                   ui_locale, preferred_language, is_admin AS admin, account_type FROM users
             """;
     private final JdbcClient jdbc;
 
@@ -36,11 +36,11 @@ class AuthStore {
                 .param(email).query(Account.class).optional();
     }
 
-    boolean insertUser(UUID id, String email, String passwordHash, String displayName) {
+    boolean insertUser(UUID id, String email, String passwordHash, String displayName, String accountType) {
         return jdbc.sql("""
-                INSERT INTO users (id, email_normalized, password_hash, display_name)
-                VALUES (?, ?, ?, ?) ON CONFLICT (email_normalized) DO NOTHING
-                """).param(id).param(email).param(passwordHash).param(displayName).update() == 1;
+                INSERT INTO users (id, email_normalized, password_hash, display_name, account_type)
+                VALUES (?, ?, ?, ?, ?) ON CONFLICT (email_normalized) DO NOTHING
+                """).param(id).param(email).param(passwordHash).param(displayName).param(accountType).update() == 1;
     }
 
     boolean lockActiveUser(UUID id) {
