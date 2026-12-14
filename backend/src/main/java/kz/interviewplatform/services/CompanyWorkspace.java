@@ -16,8 +16,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class CompanyWorkspace {
 
     private static final String MEMBERSHIPS = """
@@ -36,13 +38,9 @@ public class CompanyWorkspace {
     private final JdbcClient jdbc;
     private final JsonMapper mapper;
 
-    CompanyWorkspace(JdbcClient jdbc, JsonMapper mapper) {
-        this.jdbc = jdbc;
-        this.mapper = mapper;
-    }
-
     @Transactional
     public Company create(UUID user, CompanyDtos.CreateCompany request) {
+        if (request.website() != null) validateWebsite(request.website());
         UUID id = UUID.randomUUID();
         jdbc.sql("INSERT INTO companies (id, name, description, website, created_by) VALUES (?, ?, ?, ?, ?)")
                 .param(id).param(request.name().strip()).param(request.description()).param(request.website()).param(user).update();
@@ -190,6 +188,15 @@ public class CompanyWorkspace {
                 VALUES (?,?,?,?,?,?,'SUCCESS',?)
                 """).param(UUID.randomUUID()).param(actor).param(company).param(action).param(type)
                 .param(resource).param(UUID.randomUUID()).update();
+    }
+
+    private static void validateWebsite(String value) {
+        try {
+            java.net.URI uri = java.net.URI.create(value);
+            if (uri.getHost() != null && uri.getUserInfo() == null
+                    && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) return;
+        } catch (IllegalArgumentException ignored) { /* Invalid URI. */ }
+        throw invalid();
     }
 
     public static ApiProblem invalid() {

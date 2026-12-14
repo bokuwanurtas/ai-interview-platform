@@ -24,8 +24,10 @@ import kz.interviewplatform.services.PracticeQuota;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class PracticeService {
 
     private final PracticeQuota quota;
@@ -34,15 +36,6 @@ public class PracticeService {
     private final MockQuestions mock;
     private final Clock clock;
     private final RequestRateLimiter limiter;
-
-    PracticeService(PracticeStore store, MockQuestions mock, Clock clock, RequestRateLimiter limiter, PracticeReports reports, PracticeQuota quota) {
-        this.quota = quota;
-        this.reports = reports;
-        this.store = store;
-        this.mock = mock;
-        this.clock = clock;
-        this.limiter = limiter;
-    }
 
     @Transactional
     public Session create(UUID owner, PracticeDtos.Config config) {

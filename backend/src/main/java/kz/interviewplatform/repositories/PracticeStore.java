@@ -16,13 +16,13 @@ import kz.interviewplatform.models.QuestionModels;
 import kz.interviewplatform.services.MockQuestions;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 @Repository
+@RequiredArgsConstructor
 public class PracticeStore {
 
     private final JdbcClient jdbc;
-
-    PracticeStore(JdbcClient jdbc) { this.jdbc = jdbc; }
 
     public boolean activeSpecialization(String code) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM specializations WHERE code = ? AND active)")

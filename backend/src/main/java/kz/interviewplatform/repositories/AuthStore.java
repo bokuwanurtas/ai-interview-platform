@@ -8,8 +8,10 @@ import kz.interviewplatform.models.AuthModels.Account;
 import kz.interviewplatform.models.AuthModels.RefreshSession;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import lombok.RequiredArgsConstructor;
 
 @Repository
+@RequiredArgsConstructor
 public class AuthStore {
 
     private static final String ACCOUNT_COLUMNS = """
@@ -17,10 +19,6 @@ public class AuthStore {
                    ui_locale, preferred_language, is_admin AS admin FROM users
             """;
     private final JdbcClient jdbc;
-
-    AuthStore(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
 
     public Optional<Account> activeUser(UUID id) {
         return jdbc.sql(ACCOUNT_COLUMNS + " WHERE id = ? AND status = 'ACTIVE'")

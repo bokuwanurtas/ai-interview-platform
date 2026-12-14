@@ -21,6 +21,14 @@ ai:
     base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
     model: ${OLLAMA_MODEL:interviewer}
     gpu-layers: ${OLLAMA_GPU_LAYERS:0}
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+    tags-sorter: alpha
+    operations-sorter: method
+
 management:
   endpoints:
     web:

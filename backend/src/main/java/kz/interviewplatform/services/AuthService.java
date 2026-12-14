@@ -1,8 +1,10 @@
 package kz.interviewplatform.services;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import kz.interviewplatform.ApiProblem;
 import kz.interviewplatform.dto.AuthSessionDtos.ProfileUpdate;
@@ -17,10 +19,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 @Service
 public class AuthService {
     private static final Duration FAMILY_LIFETIME = Duration.ofDays(7);
+    private static final Set<String> LOCALES = Set.of("RU", "KZ", "EN");
+    private static final Set<String> LANGUAGES = Set.of("ENGLISH", "RUSSIAN", "KAZAKH", "KAZAKH_RUSSIAN_MIXED");
 
     private final AuthStore store;
     private final PasswordEncoder passwords;
@@ -35,6 +40,7 @@ public class AuthService {
     }
 
     public User register(String email, String password, String displayName) {
+        checkPassword(password);
         UUID id = UUID.randomUUID();
         if (!store.insertUser(id, email, passwords.encode(password), displayName)) {
             throw new ApiProblem(HttpStatus.CONFLICT, "REGISTRATION_UNAVAILABLE", "Registration unavailable.");
@@ -44,6 +50,7 @@ public class AuthService {
 
     @Transactional
     public Session login(String email, String password) {
+        checkPassword(password);
         var account = store.activeUser(email);
         boolean matches = passwords.matches(password, account.map(AuthModels.Account::passwordHash).orElse(dummyHash));
         if (!matches || account.isEmpty() || !store.lockActiveUser(account.get().id())) {
@@ -108,5 +115,36 @@ public class AuthService {
 
     public static ApiProblem unauthorized() {
         return new ApiProblem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication required.");
+    }
+
+    /** Partial update: only displayName, uiLocale and preferredLanguage are allowed. */
+    @Transactional
+    public User patchProfile(UUID id, JsonNode input) {
+        int known = (input.has("displayName") ? 1 : 0) + (input.has("uiLocale") ? 1 : 0)
+                + (input.has("preferredLanguage") ? 1 : 0);
+        if (!input.isObject() || input.isEmpty() || input.size() != known) throw invalid();
+        String name = text(input, "displayName", true);
+        String locale = text(input, "uiLocale", false);
+        String language = text(input, "preferredLanguage", true);
+        if ((name != null && name.length() > 120) || (locale != null && !LOCALES.contains(locale))
+                || (language != null && !LANGUAGES.contains(language))) throw invalid();
+        return updateProfile(id, new ProfileUpdate(input.has("displayName"), name, locale,
+                input.has("preferredLanguage"), language));
+    }
+
+    private static String text(JsonNode input, String key, boolean nullable) {
+        var node = input.get(key);
+        if (node == null || (nullable && node.isNull())) return null;
+        if (!node.isString()) throw invalid();
+        return node.asString();
+    }
+
+    private static void checkPassword(String password) {
+        if (password.codePointCount(0, password.length()) < 10
+                || password.getBytes(StandardCharsets.UTF_8).length > 72 || password.indexOf(0) >= 0) throw invalid();
+    }
+
+    private static ApiProblem invalid() {
+        return new ApiProblem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request fields.");
     }
 }

@@ -22,8 +22,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class CompanyInvitations {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Duration VALIDITY = Duration.ofDays(7);
@@ -46,13 +48,6 @@ public class CompanyInvitations {
     private final CompanyWorkspace workspace;
     private final Clock clock;
     private final RequestRateLimiter limiter;
-
-    CompanyInvitations(JdbcClient jdbc, CompanyWorkspace workspace, Clock clock, RequestRateLimiter limiter) {
-        this.jdbc = jdbc;
-        this.workspace = workspace;
-        this.clock = clock;
-        this.limiter = limiter;
-    }
 
     @Transactional
     public Issued issue(UUID actor, UUID company, CorporateDtos.Issue input) {

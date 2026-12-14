@@ -10,8 +10,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class CatalogService {
 
     private static final String TECHNOLOGIES = """
@@ -22,10 +24,6 @@ public class CatalogService {
                 AND (:q = '' OR strpos(lower(t.name), lower(:q)) > 0 OR strpos(lower(t.slug), lower(:q)) > 0)
             """;
     private final JdbcClient jdbc;
-
-    CatalogService(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
 
     public List<Specialization> specializations() {
         return jdbc.sql("""

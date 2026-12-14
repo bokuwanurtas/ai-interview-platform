@@ -25,8 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static kz.interviewplatform.services.CompanyInvitations.hash;
 import static kz.interviewplatform.services.CompanyInvitations.utc;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class CompanySessions {
     private static final ZoneId ALMATY = ZoneId.of("Asia/Almaty");
     private static final int COMPANY_LIMIT = 30;
@@ -44,15 +46,6 @@ public class CompanySessions {
     private final CompanyInvitations invitations;
     private final Clock clock;
     private final RequestRateLimiter limiter;
-
-    CompanySessions(JdbcClient jdbc, CompanyWorkspace workspace, CompanyInvitations invitations,
-                    Clock clock, RequestRateLimiter limiter) {
-        this.jdbc = jdbc;
-        this.workspace = workspace;
-        this.invitations = invitations;
-        this.clock = clock;
-        this.limiter = limiter;
-    }
 
     public boolean owns(UUID actor, UUID id) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM company_interview_sessions WHERE id=? AND candidate_id=?)")

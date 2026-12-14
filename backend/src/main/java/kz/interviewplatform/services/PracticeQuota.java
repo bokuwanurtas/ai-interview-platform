@@ -11,16 +11,16 @@ import kz.interviewplatform.models.QuotaModels.Window;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class PracticeQuota {
     public static final int LIMIT = 3;
     private static final ZoneId ALMATY = ZoneId.of("Asia/Almaty");
 
     private final JdbcClient jdbc;
     private final Clock clock;
-
-    PracticeQuota(JdbcClient jdbc, Clock clock) { this.jdbc = jdbc; this.clock = clock; }
 
     /** Called within the transaction that locks and starts the private interview. */
     public void consume(UUID owner, UUID interview, Instant now) {

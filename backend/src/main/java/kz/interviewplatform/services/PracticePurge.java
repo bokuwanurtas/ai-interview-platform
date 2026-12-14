@@ -9,17 +9,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
 
 @Component
 @EnableScheduling
+@RequiredArgsConstructor
 class PracticePurge {
     private final JdbcClient jdbc;
     private final Clock clock;
-
-    PracticePurge(JdbcClient jdbc, Clock clock) {
-        this.jdbc = jdbc;
-        this.clock = clock;
-    }
 
     @Scheduled(fixedDelayString = "${PRACTICE_PURGE_DELAY_MS:60000}")
     @Transactional

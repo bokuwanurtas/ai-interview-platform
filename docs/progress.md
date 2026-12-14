@@ -164,3 +164,17 @@ V11 adds one opt-in profile per authenticated owner. Flutter extracts text local
 ## Private RAG — 2026-12-14
 
 Optional Compose overlay adds pgvector to PostgreSQL 18.6. PracticeKnowledge uses local BGE-M3 and development-only question prompts. No raw answer keys, personal data or applicant selection records enter the shared index. See ../ai/rag/README.md from the platform root.
+
+## Архитектурное решение: AI worker — 2026-12-14
+
+Принят [ADR 0004](decisions/0004-ai-worker.md): модульный монолит и один отдельный AI worker без доступа к БД. Адрес и профиль задают `AI_WORKER_URL` и `AI_PROFILE` (`laptop` для защиты, `server` для арендованного сервера). Очередь заданий — таблицы PostgreSQL, брокер не нужен. Голос обрабатывается локальным Whisper с детерминированными метриками, внешние голосовые сервисы остаются за GATE. Обновлены AGENTS.md (v2.1), 01, 02, 03, 04, 05 и system.md.
+
+Это изменение только документации. Код, миграции и конфигурация не менялись, никакие проверки не запускались. Арендованный сервер не выбран, место размещения и стоимость не проверены. Качество распознавания казахско-русской речи не измерено. В записи за 2026-12-08 («Рефакторинг backend») кодировка текста повреждена, её нужно переписать по исходному смыслу.
+
+## Чистка backend и Swagger — 2026-12-14
+
+- Конструкторы из присваиваний заменены на Lombok `@RequiredArgsConstructor` в 10 классах services и repositories. Рукописные остались там, где есть логика: AuthService, LocalInterviewer, PracticeKnowledge.
+- Логика вынесена из контроллеров: выбор практики или корпоративного интервью, проверка текста ответа, подтверждение завершения и ошибка дедлайна теперь в `InterviewActions`. Планы и проверка аудитории — в `PricingService`. Проверка сайта компании — в `CompanyWorkspace`. Проверка пароля и PATCH профиля — в `AuthService` (метод `patchProfile` помечен `@Transactional`). Маршруты и тела ответов не менялись. Rate limit, проверка Origin и cookie остаются в контроллере как задачи HTTP.
+- Добавлен springdoc 3.3.0, Swagger UI и `/v3/api-docs` открыты только при `API_DOCS_ENABLED=true`, по умолчанию закрыты (403). Схема безопасности — Bearer JWT.
+- PASS: `.\mvnw.cmd -B -ntp verify` в backend на JDK 26.0.1 (цель компиляции Java 21), 15 тестов, 0 ошибок, 2 пропущено (опциональные тесты с Ollama). Новые тесты: закрытие и открытие маршрутов документации, `PricingService`, проверки `InterviewActions`.
+- NOT RUN: Docker не запущен, поэтому интеграционные сценарии `scripts/test-*.mjs` и открытие Swagger UI в браузере не выполнялись. До слияния нужно прогнать их на стенде, особенно `test-practice.mjs`, `test-company-workspace.mjs` и `test-auth-catalog.mjs`. Совместимость springdoc 3.3.0 со Spring Boot 4.1.3 подтверждена только сборкой и срезовыми тестами.

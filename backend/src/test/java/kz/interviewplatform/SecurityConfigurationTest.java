@@ -33,6 +33,9 @@ class SecurityConfigurationTest {
         mvc.perform(get("/api/v1/practice/interviews")).andExpect(status().isForbidden());
         mvc.perform(get("/actuator/env")).andExpect(status().isForbidden());
         mvc.perform(get("/actuator/health/db")).andExpect(status().isForbidden());
+        // API docs are closed unless API_DOCS_ENABLED is set.
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isForbidden());
+        mvc.perform(get("/swagger-ui.html")).andExpect(status().isForbidden());
     }
 
     @Test

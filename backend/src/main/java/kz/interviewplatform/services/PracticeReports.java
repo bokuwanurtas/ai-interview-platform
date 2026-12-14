@@ -7,13 +7,13 @@ import kz.interviewplatform.dto.PracticeReportDtos.Summary;
 import kz.interviewplatform.models.PracticeModels;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
+import lombok.RequiredArgsConstructor;
 
 @Component
+@RequiredArgsConstructor
 public class PracticeReports {
 
     private final JsonMapper mapper;
-
-    PracticeReports(JsonMapper mapper) { this.mapper = mapper; }
 
     Report make(PracticeModels.Interview interview, List<PracticeModels.ReportTurn> turns, String statusOverride) {
         var feedback = turns.stream().filter(turn -> "SUBMITTED".equals(turn.status())).map(turn ->

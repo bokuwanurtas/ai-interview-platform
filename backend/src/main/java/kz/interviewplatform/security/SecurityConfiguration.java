@@ -30,7 +30,8 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthSettings settings, JsonMapper mapper) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthSettings settings, JsonMapper mapper,
+                                            @org.springframework.beans.factory.annotation.Value("${springdoc.api-docs.enabled:false}") boolean apiDocs) throws Exception {
         var csrf = new CookieCsrfTokenRepository();
         csrf.setHeaderName("X-CSRF-TOKEN");
         csrf.setCookieCustomizer(cookie -> cookie.path("/api/v1/auth").httpOnly(true)
@@ -91,13 +92,18 @@ public class SecurityConfiguration {
                         })
                         .accessDeniedHandler((request, response, failure) ->
                                 problem(mapper, request, response, HttpStatus.FORBIDDEN, "FORBIDDEN")))
-                .authorizeHttpRequests(requests -> requests
+                .authorizeHttpRequests(requests -> {
+                    // Swagger UI and the OpenAPI JSON are open only when API_DOCS_ENABLED=true (local demo).
+                    if (apiDocs) requests.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
+                            "/swagger-ui.html", "/swagger-ui/**").permitAll();
+                    requests
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/auth/csrf",
                                 "/api/v1/catalog/specializations", "/api/v1/catalog/technologies", "/api/v1/plans").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/invitations/preview").permitAll()
                         .requestMatchers(privateRoutes).authenticated()
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll();
+                })
                 .build();
     }
 

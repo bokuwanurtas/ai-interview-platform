@@ -3,11 +3,9 @@ package kz.interviewplatform.controllers;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import kz.interviewplatform.ApiProblem;
 import kz.interviewplatform.dto.AuthDtos.AccessResponse;
@@ -35,8 +33,6 @@ import tools.jackson.databind.JsonNode;
 @RequiredArgsConstructor
 class AuthController {
     private static final String COOKIE = "refresh_token";
-    private static final Set<String> LOCALES = Set.of("RU", "KZ", "EN");
-    private static final Set<String> LANGUAGES = Set.of("ENGLISH", "RUSSIAN", "KAZAKH", "KAZAKH_RUSSIAN_MIXED");
 
     private final CompanyWorkspace companies;
     private final AuthService service;
@@ -47,7 +43,6 @@ class AuthController {
     ResponseEntity<AuthSessionDtos.User> register(@Valid @RequestBody Registration input, HttpServletRequest request) {
         checkOrigin(request);
         limiter.check("register:" + request.getRemoteAddr(), 5);
-        checkPassword(input.password());
         return ResponseEntity.created(URI.create("/api/v1/me"))
                 .body(service.register(input.email(), input.password(), input.displayName()));
     }
@@ -57,7 +52,6 @@ class AuthController {
         checkOrigin(request);
         limiter.check("login-ip:" + request.getRemoteAddr(), 25);
         limiter.check("login-pair:" + request.getRemoteAddr() + ":" + input.email(), 5);
-        checkPassword(input.password());
         return sessionResponse(service.login(input.email(), input.password()));
     }
 
@@ -92,24 +86,7 @@ class AuthController {
 
     @PatchMapping("/api/v1/me")
     Profile patch(@AuthenticationPrincipal Jwt jwt, @RequestBody JsonNode input) {
-        if (!input.isObject() || input.isEmpty() || input.size() !=
-                (input.has("displayName") ? 1 : 0) + (input.has("uiLocale") ? 1 : 0)
-                        + (input.has("preferredLanguage") ? 1 : 0)) throw invalid();
-        String name = value(input, "displayName", true);
-        String locale = value(input, "uiLocale", false);
-        String language = value(input, "preferredLanguage", true);
-        if ((name != null && name.length() > 120) || (locale != null && !LOCALES.contains(locale))
-                || (language != null && !LANGUAGES.contains(language))) throw invalid();
-        return profile(service.updateProfile(UUID.fromString(jwt.getSubject()),
-                new AuthSessionDtos.ProfileUpdate(input.has("displayName"), name, locale,
-                        input.has("preferredLanguage"), language)));
-    }
-
-    private static String value(JsonNode input, String key, boolean nullable) {
-        var node = input.get(key);
-        if (node == null || (nullable && node.isNull())) return null;
-        if (!node.isString()) throw invalid();
-        return node.asString();
+        return profile(service.patchProfile(UUID.fromString(jwt.getSubject()), input));
     }
 
     private Profile profile(AuthSessionDtos.User user) {
@@ -136,14 +113,5 @@ class AuthController {
     private String cookie(String value, Duration age) {
         return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(!settings.localDemo())
                 .sameSite("Lax").path("/api/v1/auth").maxAge(age).build().toString();
-    }
-
-    private static void checkPassword(String password) {
-        if (password.codePointCount(0, password.length()) < 10
-                || password.getBytes(StandardCharsets.UTF_8).length > 72 || password.indexOf(0) >= 0) throw invalid();
-    }
-
-    private static ApiProblem invalid() {
-        return new ApiProblem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid request fields.");
     }
 }

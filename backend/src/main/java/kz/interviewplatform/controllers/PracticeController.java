@@ -2,20 +2,16 @@ package kz.interviewplatform.controllers;
 
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import kz.interviewplatform.ApiProblem;
-import kz.interviewplatform.dto.CompanySessionDtos;
 import kz.interviewplatform.dto.PracticeDtos.Answer;
 import kz.interviewplatform.dto.PracticeDtos.Config;
 import kz.interviewplatform.dto.PracticeDtos.Finish;
 import kz.interviewplatform.dto.PracticeDtos.Skip;
 import kz.interviewplatform.dto.PracticeReportDtos;
 import kz.interviewplatform.dto.PracticeSessionDtos;
-import kz.interviewplatform.services.CompanySessions;
+import kz.interviewplatform.services.InterviewActions;
 import kz.interviewplatform.services.PracticeService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,8 +22,7 @@ import org.springframework.web.bind.annotation.*;
 class PracticeController {
 
     private final PracticeService practice;
-
-    private final CompanySessions company;
+    private final InterviewActions interviews;
 
     @PostMapping("/api/v1/practice/interviews")
     ResponseEntity<PracticeSessionDtos.Session> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Config config) {
@@ -37,45 +32,37 @@ class PracticeController {
 
     @GetMapping("/api/v1/interviews/{id}")
     Object get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return company.owns(owner(jwt), id) ? company.get(owner(jwt), id) : practice.get(owner(jwt), id);
+        return interviews.get(owner(jwt), id);
     }
 
     @PostMapping("/api/v1/interviews/{id}/start")
     Object start(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-                                  @RequestHeader("Idempotency-Key") UUID key) {
-        return company.owns(owner(jwt), id) ? corporate(jwt, id, key, "START", null, null) : checkDeadline(practice.start(owner(jwt), id, key));
+                 @RequestHeader("Idempotency-Key") UUID key) {
+        return interviews.start(owner(jwt), id, key);
     }
 
     @PostMapping("/api/v1/interviews/{id}/answers")
-    ResponseEntity<?> answer(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-                                                    @RequestHeader("Idempotency-Key") UUID key,
-                                                    @Valid @RequestBody Answer answer) {
-        String text = answer.text();
-        if (text.length() > 8000 || text.codePointCount(0, text.length()) > 4000 || text.indexOf(0) >= 0
-                || !StandardCharsets.UTF_8.newEncoder().canEncode(text)
-                || text.codePoints().allMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
-            throw new ApiProblem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid answer text.");
-        }
-        return ResponseEntity.accepted().body(company.owns(owner(jwt), id) ? corporate(jwt, id, key, "ANSWER", answer.questionId(), answer.text()) : checkDeadline(practice.answer(owner(jwt), id, key, answer)));
+    ResponseEntity<Object> answer(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                  @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Answer answer) {
+        return ResponseEntity.accepted().body(interviews.answer(owner(jwt), id, key, answer));
     }
 
     @PostMapping("/api/v1/interviews/{id}/skip")
-    ResponseEntity<?> skip(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Skip request) {
-        return ResponseEntity.accepted().body(company.owns(owner(jwt), id) ? corporate(jwt, id, key, "SKIP", request.questionId(), null) : checkDeadline(practice.skip(owner(jwt), id, key, request.questionId())));
+    ResponseEntity<Object> skip(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Skip request) {
+        return ResponseEntity.accepted().body(interviews.skip(owner(jwt), id, key, request));
     }
 
     @PostMapping("/api/v1/interviews/{id}/finish")
     Object finish(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            @RequestHeader("Idempotency-Key") UUID key, @RequestBody Finish request) {
-        if (!request.confirm()) throw new ApiProblem(HttpStatus.BAD_REQUEST, "CONFIRMATION_REQUIRED", "Confirm finish.");
-        return company.owns(owner(jwt), id) ? corporate(jwt, id, key, "FINISH", null, null) : checkDeadline(practice.end(owner(jwt), id, key, false));
+                  @RequestHeader("Idempotency-Key") UUID key, @RequestBody Finish request) {
+        return interviews.finish(owner(jwt), id, key, request.confirm());
     }
 
     @PostMapping("/api/v1/interviews/{id}/cancel")
     Object cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            @RequestHeader("Idempotency-Key") UUID key) {
-        return company.owns(owner(jwt), id) ? corporate(jwt, id, key, "CANCEL", null, null) : checkDeadline(practice.end(owner(jwt), id, key, true));
+                  @RequestHeader("Idempotency-Key") UUID key) {
+        return interviews.cancel(owner(jwt), id, key);
     }
 
     @GetMapping("/api/v1/interviews/{id}/report")
@@ -95,21 +82,6 @@ class PracticeController {
     ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         practice.delete(owner(jwt), id);
         return ResponseEntity.noContent().build();
-    }
-
-    private CompanySessionDtos.Session corporate(Jwt jwt, UUID id, UUID key, String op, UUID question, String text) {
-        var result = company.mutate(owner(jwt), id, key, op, question, text);
-        if (result.deadlineExceeded()) {
-            throw new ApiProblem(HttpStatus.CONFLICT, "DEADLINE_EXCEEDED", "The interview deadline has passed.");
-        }
-        return result.session();
-    }
-
-    private static PracticeSessionDtos.Session checkDeadline(PracticeSessionDtos.Mutation result) {
-        if (result.deadlineExceeded()) {
-            throw new ApiProblem(HttpStatus.CONFLICT, "DEADLINE_EXCEEDED", "The interview deadline has passed.");
-        }
-        return result.session();
     }
 
     private static UUID owner(Jwt jwt) { return UUID.fromString(jwt.getSubject()); }

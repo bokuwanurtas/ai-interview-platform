@@ -27,7 +27,6 @@ class CompanyController {
 
     @PostMapping
     ResponseEntity<CompanyWorkspaceDtos.Company> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateCompany body) {
-        if (body.website() != null) validateWebsite(body.website());
         var result = workspace.create(owner(jwt), body);
         return ResponseEntity.created(URI.create("/api/v1/companies/" + result.id())).body(result);
     }
@@ -80,13 +79,4 @@ class CompanyController {
     }
 
     private static UUID owner(Jwt jwt) { return UUID.fromString(jwt.getSubject()); }
-
-    private static void validateWebsite(String value) {
-        try {
-            URI uri = URI.create(value);
-            if (uri.getHost() != null && uri.getUserInfo() == null
-                    && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) return;
-        } catch (IllegalArgumentException ignored) { /* Invalid URI. */ }
-        throw CompanyWorkspace.invalid();
-    }
 }
